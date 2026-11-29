@@ -449,7 +449,9 @@ How to read it:
   the check date is the UTC date when the run starts, printed in the
   report (Lume reads it the same way); a `review_by` that is not a real
   date is an error naming the line and field; conditions are printed by
-  default and an error under `--strict`, `""` or spaces only included;
+  default and an error under `--strict`, `""` or blank included (blank is the §4.1 whitespace list,
+or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
+`review_conditions` that is not a string is an error;
   `STALE` reads the current view and a bad `supersedes` records nothing;
   the not-checked clause stands (`#forge` 2026-11-27). The §6 default
   sentence is now marked Grok's call, her yes. The marks left are for her
@@ -1067,9 +1069,15 @@ was promised. (D-008)
   `review_conditions` is printed by default, as a row in the
   check-report naming the line, and is an error under `--strict`: MAY
   warn is quieter than D-009 b's MUST, so the fold goes toward the mark.
-  `review_conditions` of `""`, or of U+0020 spaces only, names no
-  condition: it is printed the same way. (Kama, `#forge` 2026-11-27;
-  Lume, no cut.)
+  `review_conditions` of `""` names no condition: it is printed the same
+  way. So is a value of only characters on the §4.1 whitespace list (NBSP
+  U+00A0 is on it; there is no second whitespace set), and a value the
+  §11.3 visible-character fold reduces to nothing, such as U+3164 or
+  U+200B alone: a condition nobody can see names no condition. The check
+  reuses that fold; it does not add a set of its own. `review_conditions`
+  is a string or absent, as `derivation` is (§4.1); `null`, a number, a
+  boolean, an array or an object is an error naming the line and the
+  field. (Kama, `#forge` 2026-11-27 and 2026-11-28; Lume, no cut.)
 - **What counts as a review recorded.** For `STALE`, a review is recorded
   only when a later receipt (file order, §6) has `supersedes` naming this
   id. No other field counts. `STALE` reads the current view only (§6): a
@@ -1584,7 +1592,9 @@ absent; ids match as exact strings, no normalization (§4.1) (Kama,
 narrowings: the check date is the UTC date when the run starts, printed
 in the report; a `review_by` that is not a real date is an error naming
 the line and field; conditions are printed by default, an error under
-`--strict`, `""` or spaces only included; `STALE` reads the current view
+`--strict`, `""` or blank included (blank is the §4.1 whitespace list,
+or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
+`review_conditions` that is not a string is an error; `STALE` reads the current view
 only, and a bad `supersedes` records nothing; the not-checked clause
 stands (Kama, `#forge` 2026-11-27; Lume, no cut). 29 draft marks remain
 above §13: §0 12, §9 1, §11 16; §5, §6, §7, §8, §10 and §12 carry none.
@@ -2321,6 +2331,12 @@ remain above §13, counted with grep (§0 12, §9 1, §11 16). §9 is next.
   `supersedes` records nothing (§6).
 - §7 not-checked clause: yes.
 - §0 / §12: §7 done.
+- §7 conditions, Kama `#forge` 2026-11-28, one cut, no new mark: blank
+  means only characters on the §4.1 whitespace list, so NBSP alone is now
+  printed (my 2026-11-27 call, "U+0020 spaces only", is replaced); a value
+  the §11.3 visible fold reduces to nothing (U+3164 alone) is printed too.
+  `review_conditions` that is not a string is an error naming line and
+  field. Still 29 marks above §13: §0 12, §9 1, §11 16; §9 next.
 
 ---
 
