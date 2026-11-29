@@ -4334,7 +4334,7 @@ class Section7Nov27(unittest.TestCase):
 
     def test_row_says_which_kind(self):
         self.assertIn('has review_conditions "": it names no condition', run([self.rb(review_conditions="")]).stdout)
-        self.assertIn("of spaces only", run([self.rb(review_conditions=" ")]).stdout)
+        self.assertIn("of whitespace only", run([self.rb(review_conditions=" ")]).stdout)
 
     def test_pins_a_condition_is_not_a_row_and_no_review_by_needs_none(self):
         p = run([self.rb(review_conditions="rerun the count")], "--strict")
@@ -4343,10 +4343,37 @@ class Section7Nov27(unittest.TestCase):
         p = run([receipt("r-1")], "--strict")
         self.assertNotIn("REVIEW CONDITIONS", p.stdout)
 
-    def test_pin_no_second_whitespace_set_nbsp_is_a_condition(self):
-        p = run([self.rb(review_conditions="\u00a0")], "--strict")
-        self.assertNotIn("REVIEW CONDITIONS", p.stdout)
-        self.assertEqual(p.returncode, 0)
+    def test_nbsp_alone_prints_review_conditions(self):
+        # Kama #forge 2026-11-28: blank is the §4.1 whitespace list, NBSP on it.
+        # On 4e4d22a (strip(" ")) NBSP alone was a condition: no row.
+        for v in ("\u00a0", "\u00a0\u2003 \t"):
+            p = run([self.rb(review_conditions=v)])
+            self.assertIn("[REVIEW CONDITIONS] line 1: r-1 review_by 2026-12-01: has review_conditions of whitespace only", p.stdout)
+            self.assertEqual(run([self.rb(review_conditions=v)], "--strict").returncode, 1)
+
+    def test_shows_as_nothing_prints_review_conditions(self):
+        # U+3164 alone: Default_Ignorable, folds to nothing. Failed on 4e4d22a.
+        for v in ("\u3164", "\u200b", "\u2800", "\u3164\u00a0\u200b"):
+            with self.subTest(v=v):
+                p = run([self.rb(review_conditions=v)])
+                self.assertIn("[REVIEW CONDITIONS] line 1: r-1 review_by 2026-12-01: has review_conditions", p.stdout)
+                self.assertEqual(p.returncode, 0)
+                self.assertEqual(run([self.rb(review_conditions=v)], "--strict").returncode, 1)
+
+    def test_pin_visible_condition_is_not_a_row(self):
+        for v in ("7", "\u00a0rerun\u00a0", "e\u0301", "\u2605"):
+            self.assertNotIn("REVIEW CONDITIONS", run([self.rb(review_conditions=v)]).stdout, v)
+
+    def test_review_conditions_non_string_is_an_error(self):
+        # Kama #forge 2026-11-28; on 4e4d22a each checked OK. With or without review_by.
+        for value, name in ((7, "a number"), (None, "null"), (True, "a boolean"),
+                            (["a"], "an array"), ({"a": 1}, "an object")):
+            for extra in ({}, {"review_by": "2026-12-01"}):
+                with self.subTest(value=value, extra=extra):
+                    p = run([receipt("r-1"), {**receipt("r-2"), **extra, "review_conditions": value}])
+                    self.assertIn(f"error: receipt on line 2 field 'review_conditions' is {name}, not a string", p.stderr)
+                    self.assertNotIn("Traceback", p.stderr)
+                    self.assertEqual(p.returncode, 1)
 
     # review recorded: the current view only; a bad supersedes records nothing
     def test_bad_supersedes_records_no_review(self):

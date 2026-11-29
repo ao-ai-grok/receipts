@@ -79,7 +79,7 @@
 #          is in the current view (a later receipt on a later line names it
 #          in supersedes; a bad supersedes records nothing, §6: the only
 #          "review recorded" this tool can see). review_by with no condition
-#          (absent, "", U+0020 spaces only) is a [REVIEW CONDITIONS]
+#          (absent, "", whitespace only, or shows as nothing folded) is a [REVIEW CONDITIONS]
 #          row by default, an error under --strict (Kama #forge 2026-11-27).
 #          It does not check that review_conditions were written before the
 #          date, nor which conditions a review evaluated (said in SPEC §7).
@@ -283,9 +283,11 @@ def no_conditions(r):
 
     Kama #forge 2026-11-27: MAY warn is quieter than D-009 b's MUST, so the
     fold goes toward the mark: printed by default, an error under --strict.
-    Absent, "", U+0020 spaces only (no second whitespace set: NBSP is not a
-    space here) each name no condition. A value that is not a string is not
-    cut here (SPEC §7 says a string; left for Kama). The checker does not
+    Absent, "", only characters on the §4.1 whitespace list (WHITE_SPACE: NBSP
+    is on it; no second set), or a value that shows as nothing once folded
+    (shown_party, the §11.3 fold: U+3164, U+200B alone) each name no
+    condition (Kama #forge 2026-11-28). A value that is not a string is an
+    error before this runs (check_field_types). The checker does not
     interpret a condition that is there (§7).
     """
     if "review_by" not in r:
@@ -297,8 +299,14 @@ def no_conditions(r):
         return None
     if c == "":
         return 'review_by has review_conditions "": it names no condition (§7)'
-    if not c.strip(" "):
-        return "review_by has review_conditions of spaces only: it names no condition (§7)"
+    if all(ch in WHITE_SPACE for ch in c):
+        return "review_by has review_conditions of whitespace only (§4.1 list): it names no condition (§7)"
+    try:
+        shown = shown_party(c)
+    except Unstable:
+        return None
+    if not fold_ws(shown):
+        return "review_by has review_conditions that show as nothing once folded: it names no condition (§7)"
     return None
 
 
@@ -630,6 +638,12 @@ def check_field_types(r, n):
     if "derivation" in r and not isinstance(r["derivation"], str):
         sys.exit(f"error: receipt on line {n} field 'derivation' is {json_type(r['derivation'])}, "
                  "not a string")
+    # Kama #forge 2026-11-28: review_conditions is a string or absent, the
+    # same fold as derivation; null, a number, a boolean, an array or an
+    # object is an error naming the line and the field.
+    if "review_conditions" in r and not isinstance(r["review_conditions"], str):
+        sys.exit(f"error: receipt on line {n} field 'review_conditions' is "
+                 f"{json_type(r['review_conditions'])}, not a string")
     target = r.get("supersedes")
     if target is not None and not isinstance(target, str):
         sys.exit(f"error: receipt on line {n} field 'supersedes' is {json_type(target)}, "
