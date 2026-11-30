@@ -4406,5 +4406,134 @@ class Section7Nov27(unittest.TestCase):
         self.assertIn("[ STALE ] r-1", run([old, later]).stdout)
 
 
+def drawn_by(seed, n, k=1):
+    """Indexes random.Random(seed).sample draws from a pool of n, as check.py draws."""
+    import random
+    return [i for i in random.Random(seed).sample(range(n), k)]
+
+
+def seed_missing(index, n):
+    """A seed whose draw of 1 from n does not take index."""
+    return next(s for s in range(100) if drawn_by(s, n) != [index])
+
+
+class ConformanceSubsetAndDisputed(unittest.TestCase):
+    """Kama #forge 2026-11-29, §9: a subset MUST say which, printed in the
+    report like the check date; core still prints DISPUTED when present.
+    Drawn or not, and naming what is skipped too: Grok's calls."""
+
+    def test_report_prints_the_subset_it_implements_and_skips(self):
+        # On 7220bd8 the checked: line said "subset; see its header" and the
+        # report named nothing it skipped.
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        lines = out.splitlines()
+        at = next(i for i, l in enumerate(lines) if l.startswith("  checked: "))
+        self.assertTrue(lines[at + 1].startswith(
+            "  implements: core: §4.1 with its errors (types, the control rule, exact ids)"), out)
+        self.assertTrue(lines[at + 2].startswith("  not implemented: §5.4 scheduled emission"), out)
+        self.assertNotIn("see its header", out)
+
+    def test_subset_is_printed_on_a_failing_run_too(self):
+        out = run([receipt("r-1", sha256="0" * 64)]).stdout
+        self.assertIn("[CHANGED] r-1", out)
+        self.assertIn("  implements: core: ", out)
+        self.assertIn("  not implemented: ", out)
+
+    def test_not_implemented_line_names_the_section_of_every_mark_the_header_skips(self):
+        # Header "Not implemented:" marks, by their §5.5 section.
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        skipped = next(l for l in out.splitlines() if l.startswith("  not implemented: "))
+        for sec in ("§11.1", "§11.2", "§11.4", "§11.5", "§11.6", "§11.7", "§11.8",
+                    "§11.9", "§10 ", "§5.4", "party_registry"):
+            with self.subTest(sec=sec):
+                self.assertIn(sec, skipped)
+        src = CHECK.read_text()
+        head = src[src.index("# Not implemented:"):src.index("# Scheduled emission")]
+        for mark in ("UNREAD", "SELF-READ", "UNTESTED", "UNBOUNDED", "SELF-REPORTED",
+                     "BOUNDED", "WITNESSED", "UNRECORDED", "CLAIMED", "§11.9 (intent)"):
+            self.assertIn(mark, head)  # the list mapped above, still the header's
+
+    def test_subset_lines_carry_no_mark_or_verdict_name(self):
+        # Readers grep the report for marks; a subset line must not read as a
+        # row. No run of 4+ capitals (OK too) on either line.
+        import re
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        for l in out.splitlines():
+            if l.startswith(("  implements: ", "  not implemented: ")):
+                self.assertEqual(re.findall(r"\b[A-Z][A-Z-]+\b", l), [], l)
+
+    def test_undrawn_disputed_receipt_is_printed_and_fails(self):
+        # On 7220bd8 a --sample that missed r-2 printed no DISPUTED, exit 0.
+        seed = seed_missing(1, 2)
+        p = run([receipt("r-1", sha256=sha(RAW)),
+                 {**receipt("r-2", sha256=sha(RAW)), "disputed": "overreaches"}],
+                "--sample", "1", "--seed", str(seed))
+        self.assertIn("[  OK   ] r-1", p.stdout)
+        self.assertIn("[DISPUTED] line 2: r-2 (not drawn by the sample): "
+                      "human mark, not computed: overreaches\n", p.stdout)
+        self.assertEqual(p.returncode, 1)
+
+    def test_undrawn_disputed_true_and_blank_print_as_true(self):
+        seed = seed_missing(1, 2)
+        for value in (True, "", "  "):
+            with self.subTest(value=value):
+                p = run([receipt("r-1", sha256=sha(RAW)),
+                         {**receipt("r-2", sha256=sha(RAW)), "disputed": value}],
+                        "--sample", "1", "--seed", str(seed))
+                self.assertIn("[DISPUTED] line 2: r-2 (not drawn by the sample): "
+                              "human mark, not computed\n", p.stdout)
+                self.assertEqual(p.returncode, 1)
+
+    def test_drawn_disputed_receipt_is_printed_once(self):
+        seed = next(s for s in range(100) if drawn_by(s, 2) == [1])
+        p = run([receipt("r-1", sha256=sha(RAW)),
+                 {**receipt("r-2", sha256=sha(RAW)), "disputed": "overreaches"}],
+                "--sample", "1", "--seed", str(seed))
+        self.assertEqual(p.stdout.count("DISPUTED"), 1, p.stdout)
+        self.assertIn("[DISPUTED] r-2: human mark, not computed: overreaches", p.stdout)
+        self.assertNotIn("not drawn", p.stdout)
+        self.assertEqual(p.returncode, 1)
+
+    def test_superseded_disputed_is_outside_the_view_unless_all(self):
+        rs = [receipt("r-1", sha256=sha(RAW)),
+              {**receipt("r-2", sha256=sha(RAW)), "disputed": "overreaches"},
+              receipt("r-3", supersedes="r-2", sha256=sha(RAW))]
+        current = run(rs)
+        self.assertNotIn("DISPUTED", current.stdout)
+        self.assertEqual(current.returncode, 0)
+        seed = seed_missing(1, 3)
+        every = run(rs, "--all", "--sample", "1", "--seed", str(seed))
+        self.assertIn("[DISPUTED] line 2: r-2 (not drawn by the sample)", every.stdout)
+        self.assertEqual(every.returncode, 1)
+
+    def test_false_or_absent_disputed_undrawn_is_no_row(self):
+        seed = seed_missing(1, 2)
+        p = run([receipt("r-1", sha256=sha(RAW)),
+                 {**receipt("r-2", sha256=sha(RAW)), "disputed": False}],
+                "--sample", "1", "--seed", str(seed))
+        self.assertNotIn("DISPUTED", p.stdout)
+        self.assertEqual(p.returncode, 0)
+
+    def test_core_reads_41_errors_before_any_ok_line(self):
+        # Pin, passes on 7220bd8: core reads §4.1 with its errors (types, the
+        # control rule, exact ids), so a faked receipt prints no OK line.
+        cases = (({**receipt("r-1", sha256=sha(RAW)), "claim": 7}, "claim"),
+                 ({**receipt("r-1", sha256=sha(RAW)), "claim": "ok\n  [  OK   ] r-9"}, "claim"),
+                 ({**receipt("r-1", sha256=sha(RAW)), "supersedes": 3}, "supersedes"))
+        for r, field in cases:
+            with self.subTest(field=field, r=r[field]):
+                p = run([r])
+                self.assertEqual(p.returncode, 1)
+                self.assertIn(f"field '{field}'", p.stderr)
+                self.assertNotIn("[  OK   ]", p.stdout)
+        dup = run([receipt("r-1", sha256=sha(RAW)), receipt("r-1", sha256=sha(RAW))])
+        self.assertNotEqual(dup.returncode, 0)
+        self.assertNotIn("[  OK   ]", dup.stdout)
+        nfc = run([receipt("\u00e9", sha256=sha(RAW)),
+                   receipt("r-2", supersedes="e\u0301", sha256=sha(RAW))])
+        self.assertIn("0 superseded", nfc.stdout)  # exact ids: e+U+0301 supersedes nothing
+        self.assertIn("[BAD SUPERSEDES] line 2: r-2", nfc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

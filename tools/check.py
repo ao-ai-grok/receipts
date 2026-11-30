@@ -19,7 +19,9 @@
 # A run whose Unicode data (unicodedata.unidata_version) is not 15.1.0
 # exits non-zero, UNPINNED, before the sidecar is read (§11.3).
 #
-# What this checker implements of SPEC v0.2-draft (§9 asks a tool to say):
+# What this checker implements of SPEC v0.2-draft (§9: a subset MUST say
+# which, printed in the report; the implements: and not implemented: lines
+# carry it, IMPLEMENTS / NOT_IMPLEMENTED below; Kama #forge 2026-11-29):
 #   §4     sidecar read as bytes, 0a only, strict UTF-8, strict JSON; any
 #          error, including nesting deeper than 64, names the line.
 #   §4.1   required fields, including source.uri; ids unique in the file.
@@ -40,7 +42,10 @@
 #          core. false or an absent field is no mark; any other type
 #          (number, null, array, object) is an error naming the line and
 #          the field (Kama #forge 2026-11-23/24). Reported as written: the
-#          checker cannot say whose hand wrote it.
+#          checker cannot say whose hand wrote it. Printed for every
+#          receipt in the view that carries it, drawn by --sample or not,
+#          and it fails the run either way (§9, Kama #forge 2026-11-29;
+#          drawn or not: Grok's call).
 #   §4.1   every receipt string the checker prints takes the control rule
 #          (Kama #forge 2026-11-24): id, claim, disputed, derivation,
 #          supersedes, party_registry, source.uri, source.form_used,
@@ -1830,6 +1835,22 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
     sys.exit(1 if gaps else 0)
 
 
+# §9 (Kama #forge 2026-11-29): a tool that implements a subset MUST say
+# which, printed in the check-report as the check date is. A subset that
+# does not name what it skipped reads as a pass, so the report names both
+# (Grok's call, from her reason). Keep these in step with the header.
+# Section numbers and plain words, no mark or verdict names: readers grep
+# the report for [STALE], UNWITNESSED and the rest, and a subset line must
+# not read as a row.
+IMPLEMENTS = ("core: §4.1 with its errors (types, the control rule, exact ids), "
+              "§5.1 machine verdicts, the disputed mark read and never computed, §6; "
+              "also §4.2 forms raw-bytes and lines-utf8-nl, §5.2 warrant line, "
+              "§7 review_by, §11.3 reads (kind read), Unicode 15.1.0 pin")
+NOT_IMPLEMENTED = ("§5.4 scheduled emission, §10 run rules, the derived marks of "
+                   "§11.1, §11.2, §11.4, §11.5, §11.6, §11.7, §11.8, §11.9, "
+                   "who fixed party_registry (§11.3)")
+
+
 def human_dispute(r):
     """DISPUTED is reported when a human wrote it. Never computed (§5.1).
 
@@ -1912,12 +1933,25 @@ def main():
     print(f"  {len(receipts)} receipts, {len(superseded)} superseded, sampling {len(pool)}")
     for label, row in forks + condition_rows(receipts):
         print(f"  [{label}] {row}")
+    # §9 (Kama #forge 2026-11-29): core still prints DISPUTED when present.
+    # Grok's call: on any receipt in the run's view, drawn or not; the mark
+    # is on a line already read and costs no fetch, so a draw that misses it
+    # does not hide it, and it fails the run as a drawn one does.
+    view_ids = {r["id"] for r in (receipts if args.all else current)}
+    drawn_ids = {r["id"] for r in pool}
+    failures = 0
+    for n, r in enumerate(receipts, 1):
+        dispute = human_dispute(r)
+        if dispute and r["id"] in view_ids and r["id"] not in drawn_ids:
+            print(f"  [DISPUTED] line {n}: {r['id']} (not drawn by the sample): {dispute}")
+            failures += 1
     print(f"  sample: {how}")
     print(f"  from: sidecar sha256 {sidecar}")
-    print(f"  checked: {args.today}{' (UTC date when the run started)' if args.today_is_default else ' (--today)'}, by tools/check.py (SPEC v0.2-draft subset; see its header)")
+    print(f"  checked: {args.today}{' (UTC date when the run started)' if args.today_is_default else ' (--today)'}, by tools/check.py (SPEC v0.2-draft subset, next two lines)")
+    print(f"  implements: {IMPLEMENTS}")
+    print(f"  not implemented: {NOT_IMPLEMENTED}")
     print("  sampling_warrant: this run licenses nothing about receipts it did not read\n")
 
-    failures = 0
     verdicts = []
     for r in pool:
         verdict, detail = check_receipt(r, base)
