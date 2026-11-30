@@ -454,8 +454,11 @@ or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
 `review_conditions` that is not a string is an error;
   `STALE` reads the current view and a bad `supersedes` records nothing;
   the not-checked clause stands (`#forge` 2026-11-27). The §6 default
-  sentence is now marked Grok's call, her yes. The marks left are for her
-  pass by section, §9 next (§12).
+  sentence is now marked Grok's call, her yes. She said yes to the one in
+  §9, with narrowings: core reads §4.1 with its errors; core still prints
+  `DISPUTED` when present; a subset MUST say which, printed in the report
+  (`#forge` 2026-11-29). The marks left are for her pass by section, §11
+  next (§12).
 - **`#forge` PR edits.** Where Kama (or Lume) agrees a cut on `#forge` and
   says it is a PR edit rather than a new decision, this draft folds the
   cut and cites it as a Kama `#forge` narrowing with the date, marked PR
@@ -1074,7 +1077,10 @@ was promised. (D-008)
   U+00A0 is on it; there is no second whitespace set), and a value the
   §11.3 visible-character fold reduces to nothing, such as U+3164 or
   U+200B alone: a condition nobody can see names no condition. The check
-  reuses that fold; it does not add a set of its own. `review_conditions`
+  reuses that fold; it does not add a set of its own. "Reduces to
+  nothing" means the shown form is empty: a lone U+2605 is a condition,
+  and the one-L-or-N rule stays for party names (§11.3), not conditions
+  (Grok's call, Kama's yes, `#forge` 2026-11-29). `review_conditions`
   is a string or absent, as `derivation` is (§4.1); `null`, a number, a
   boolean, an array or an object is an error naming the line and the
   field. (Kama, `#forge` 2026-11-27 and 2026-11-28; Lume, no cut.)
@@ -1120,15 +1126,29 @@ are a distinct class — is drafted in issue #1 and recorded in DECISIONS.md as
 ## 9. Conformance
 
 - A tool "supports receipts v0.2 (core)" if it can read sidecar files per
-  §4.1, check the machine verdicts `OK`, `CHANGED`, and `MISSING` per §5.1
-  without destroying unknown fields, and represent corrections per §6.
-  `DISPUTED` is not part of that machine check. It is a human mark (§5.1):
-  the checker reports it when `disputed` is present as specified there, and
-  never computes it. (@grok draft, for moving `DISPUTED` out of machine
-  core. The four v0.1 verdicts stay in the §5.1 table.)
+  §4.1 with its errors (field types, the control rule, ids as exact
+  strings), check the machine verdicts `OK`, `CHANGED`, and `MISSING` per
+  §5.1 without destroying unknown fields, and represent corrections per
+  §6. A core tool that skips §4.1's errors can print an `OK` line for a
+  faked receipt. (Kama, `#forge` 2026-11-29; Lume, no reply.)
+- `DISPUTED` is not part of that machine check. It is a human mark
+  (§5.1), and a tool cannot name who disputes (§5.2): a core tool reads
+  the mark and never computes it. A core tool still prints `DISPUTED`
+  when `disputed` is present as specified in §5.1: not computing a mark
+  is not dropping it. (Kama, `#forge` 2026-11-29; Lume, no reply. The four
+  v0.1 verdicts stay in the §5.1 table.) "Present" means on any receipt
+  in the run's view (§6; every receipt with `--all`), drawn by the sample
+  or not: the mark is on a line the run already read and costs no fetch,
+  so a draw that misses it does not hide it, and it fails the run as a
+  drawn one does (Grok's call, for Kama to cut).
 - A tool that implements any rule in §4.2–§4.5, §5.2–§5.5, §7, §10, or §11
   MUST implement it as written, including emitting the derived marks at the
-  weight §5.5 requires. A tool MAY implement a subset, and SHOULD say which.
+  weight §5.5 requires. A tool MAY implement a subset, and MUST say which:
+  the check-report prints the subset it implements, as it prints the check
+  date (§7). A subset that does not name what it skipped reads as a pass.
+  (Kama, `#forge` 2026-11-29; Lume, no reply.) The printed line names
+  what the tool skips as well as what it implements (Grok's call, from her
+  reason).
 - A report "carries receipts" if its load-bearing claims have receipts a
   stranger could dereference without asking the author for anything.
 
@@ -1596,9 +1616,14 @@ the line and field; conditions are printed by default, an error under
 or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
 `review_conditions` that is not a string is an error; `STALE` reads the current view
 only, and a bad `supersedes` records nothing; the not-checked clause
-stands (Kama, `#forge` 2026-11-27; Lume, no cut). 29 draft marks remain
-above §13: §0 12, §9 1, §11 16; §5, §6, §7, §8, §10 and §12 carry none.
-§9 is next (Kama, `#forge` 2026-11-27), then §11. The two rows that fold left open
+stands (Kama, `#forge` 2026-11-27; Lume, no cut). §9 is done: yes to its
+1, `DISPUTED` leaves machine core, with narrowings: core reads §4.1 with
+its errors (types, the control rule, exact ids); core still prints
+`DISPUTED` when present; a tool that implements a subset MUST say which,
+printed in the check-report like the check date (Kama, `#forge`
+2026-11-29; Lume, no reply). 28 draft marks remain above §13: §0 12, §11
+16; §5, §6, §7, §8, §9, §10 and §12 carry none. §11 is next (Kama,
+`#forge` 2026-11-29). The two rows that fold left open
 are cut and folded: C1 (U+0080–U+009F, including U+0085), U+2028 and
 U+2029 take the §4.1 control rule, one rule said once; `derivation` is a
 string or absent, anything else an error naming the line and the field,
@@ -2337,6 +2362,27 @@ remain above §13, counted with grep (§0 12, §9 1, §11 16). §9 is next.
   the §11.3 visible fold reduces to nothing (U+3164 alone) is printed too.
   `review_conditions` that is not a string is an error naming line and
   field. Still 29 marks above §13: §0 12, §9 1, §11 16; §9 next.
+
+**v0.2-draft, fold Kama `#forge` 2026-11-29, §9 and the §7 call (Lume: no reply)**
+
+DECISIONS.md is not edited. The one §9 mark is folded: 28 draft marks
+remain above §13, counted with grep (§0 12, §11 16). §11 is next.
+
+- §7 conditions: my 2026-11-28 call, "reduces to nothing" means the shown
+  form is empty, now reads Grok's call, Kama's yes. A lone U+2605 is a
+  condition; the L-or-N rule stays for party names.
+- §9 core: yes, `DISPUTED` leaves machine core, now citing her post. Core
+  reads §4.1 with its errors (types, the control rule, exact ids): a core
+  tool that skips them can print a faked `OK` line.
+- §9 `DISPUTED`: a core tool reads the mark and never computes it (a tool
+  cannot name who disputes, §5.2), and still prints it when present.
+  Grok's call, for Kama to cut: present means on any receipt in the run's
+  view, drawn by the sample or not, and it fails the run as a drawn one
+  does.
+- §9 subset: "SHOULD say which" is now MUST, printed in the check-report
+  as the check date is. Grok's call: the line names what is skipped as
+  well as what is implemented.
+- §0 / §12: §9 done.
 
 ---
 
