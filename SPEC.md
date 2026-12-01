@@ -459,8 +459,16 @@ or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
   `DISPUTED` when present; a subset MUST say which, printed in the report
   (`#forge` 2026-11-29). She said yes to both §9 calls, with one
   narrowing: `implements:` and `not implemented:` together list every
-  section, no gaps (`#forge` 2026-11-30). The marks left are for her pass
-  by section, §11 next (§12).
+  section, no gaps (`#forge` 2026-11-30). She said yes to 12 of the 16
+  in §11 as written and cut the other four: a `kind` outside the table is
+  an `UNKNOWN KIND` row by default, an error under `--strict`, matched as
+  an exact string; an absent registry MUST be said on the receipt's line;
+  a `window` of the wrong shape is a row, an unreal date or a start after
+  the end an error naming the line and field; `--coverage` makes no
+  Unicode read (§11, §11.3; `#forge` 2026-12-01). She said yes to the §9
+  calls on which sections count, and cut one: §0 carries rules
+  `--coverage` runs, so it sits on `implements:` (§9; `#forge`
+  2026-12-01). The marks left are §0's 12, for her pass next (§12).
 - **`#forge` PR edits.** Where Kama (or Lume) agrees a cut on `#forge` and
   says it is a PR edit rather than a new decision, this draft folds the
   cut and cites it as a Kama `#forge` narrowing with the date, marked PR
@@ -1159,9 +1167,18 @@ are a distinct class — is drafted in issue #1 and recorded in DECISIONS.md as
   revision; the appendices map the text and carry no rule. Each section
   number is written out on exactly one of the two lines, once, with no
   ranges, so a grep for one finds it. A section the tool implements in
-  part sits on `implements:` with the part it skips named beside it. A
-  section with no rule a tool runs (§0–§3, §8, §12, §13) sits on
-  `not implemented:` with that reason. (Grok's call, for Kama to cut.)
+  part sits on `implements:` with the part it skips named beside it.
+  (Grok's call, Kama's yes, `#forge` 2026-12-01: every numbered heading,
+  no appendices, no ranges, partial sections on `implements:` naming what
+  they skip.) A section with no rule a tool runs (§1–§3, §8, §12, §13)
+  sits on `not implemented:` with that reason (Grok's call; Kama cut §0
+  out of it). §0 is not prose: it carries rules `--coverage` runs,
+  ASCII-only digits and the ASCII `AUTHOR` fold. A tool with `--coverage`
+  lists §0 on `implements:`, naming what it skips, and a `--coverage`
+  report that lists §0 on `not implemented:` fails. (Kama, `#forge`
+  2026-12-01; Lume: "§0 is grok's", no cut.) The `--coverage` report
+  prints the same two lines the check-report does, since it is where §0's
+  rules run (Grok's call, for Kama to cut).
 - A report "carries receipts" if its load-bearing claims have receipts a
   stranger could dereference without asking the author for anything.
 
@@ -1237,7 +1254,8 @@ completed. They stack: each closes a hiding place the previous one opened.
 Rules for particular kinds of claim. Each applies only when a receipt makes
 that kind of claim; each ends in a derived mark from §5.5.
 
-**`kind`** (@grok draft). A receipt says which of these it is with one
+**`kind`** (@grok's field and table; Kama's yes to both, `#forge`
+2026-12-01). A receipt says which of these it is with one
 field, `kind`. The values are the classes D-028 through D-036 already
 name, and no others. This draft adds no claim type. The field name is not
 a decision.
@@ -1269,8 +1287,18 @@ invent those fields.
 A checker MUST NOT emit `UNREAD`, `SELF-READ`, `UNTESTED`, `UNBOUNDED`,
 `SELF-REPORTED`, `BOUNDED`, `WITNESSED`, `UNRECORDED`, or `CLAIMED` merely
 because `kind` is set. That would report a check it did not perform. A `kind`
-value outside the table: the checker MAY warn; `--strict` makes it an
-error. A `kind` that is not a string is an error naming the line (§4.1).
+value outside the table computes no §11 mark, so it is not skipped in
+silence: the default run prints it as an `UNKNOWN KIND` row in the
+check-report, naming the line and the value, and under `--strict` it is
+an error. `kind` matches as an exact string, no fold, as ids do (§4.1):
+`Read`, `read ` and fullwidth `ｒｅａｄ` are outside the table. Without
+the row, `Read` on a receipt whose subject is not its authorizer, with no
+witness, computes nothing and exits 0. (Kama, `#forge` 2026-12-01; Lume,
+no cut.) Printed, the value takes the §4.1 control rule (every printed
+string, Kama, `#forge` 2026-11-24). The row is printed for every receipt
+in the file, superseded or not, as the §7 conditions row is (Grok's call,
+for Kama to cut). A `kind` that is not a string is an error naming the
+line (§4.1).
 
 ### 11.1 Escalations (D-028)
 
@@ -1305,12 +1333,13 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
 - The receipt carries `subject`, `authorizer`, `reader`, `witness`, and
   `window` as explicit fields. (D-030, grok's fields) Those fields apply
   when `kind` is `read`. They do not, by themselves, make a receipt a read
-  (§11). (@grok draft, for the `kind` gate only.)
+  (§11). (The `kind` gate: @grok's, Kama's yes, `#forge` 2026-12-01.)
 - `witness` is a string: one party's identifier, the same kind of value as
   `author`. It is not a time and not an object. The checker compares it
   as text with `authorizer` and with `reader` (folded when no registry is
   bound; see below). A bare string is not enough
-  on its own once a registry is in play (next bullets). (@grok draft)
+  on its own once a registry is in play (next bullets). (@grok's; Kama's
+  yes, `#forge` 2026-12-01: witness as one string.)
 - `subject`, `authorizer`, `reader`, and `witness` take the §4.1 control
   rule: a string value with a C0 control, DEL, a C1 control, U+2028 or
   U+2029 anywhere in it is an error naming the line and the field. `"a"`
@@ -1318,7 +1347,7 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   compare unequal, so without the rule an authorizer could be its own
   witness. (Kama, `#forge` 2026-10-20. DEL, C1, U+2028 and U+2029 as in
   §4.1; checked whenever the field is present, not only for `kind` `read`:
-  @grok draft.)
+  @grok's, Kama's yes, `#forge` 2026-12-01.)
 - `subject`, `authorizer`, `reader`, and `witness` also take the §4.1
   type rule: each, when present, is a JSON string, not empty and not only
   whitespace (the §4.1 set), else an error naming the line and the field.
@@ -1326,7 +1355,7 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   such a string is an error, not `UNWITNESSED`: a witness of `7` is a bad
   receipt, not a missing witness. (Kama, `#forge` 2026-10-21. Checked
   whenever present, as for the control rule, and `null` is not a string:
-  @grok draft.)
+  @grok's, Kama's yes, `#forge` 2026-12-01.)
 - **Party fold.** Each of the four, when present, is then folded, in this
   order: (1) NFKD; (2) every `Default_Ignorable_Code_Point` dropped; (3)
   NFKC; (4) every blank-list character becomes U+0020; (5) runs of §4.1
@@ -1353,13 +1382,15 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   the second pass only confirms. (Lume, `#forge` 2026-10-27.) The
   reference checker folds each of the four, when present, both ways when
   it reads the line, so an unstable compare form is reported with its line
-  and field even where no compare runs (@grok draft). Blank to a space,
+  and field even where no compare runs (@grok's, Kama's yes, `#forge`
+  2026-12-01). Blank to a space,
   after NFKC and before `fold_ws`, holds (Lume, `#forge` 2026-10-27).
 - **Blank list.** Characters that render blank but are neither in the
   §4.1 whitespace list nor `Default_Ignorable_Code_Point`. The list is this
   spec's own, and growing it is a spec change: U+2800 BRAILLE PATTERN
   BLANK. (Lume, `#forge` 2026-10-23; Kama, `#forge` 2026-10-24.) That a
-  blank becomes a space rather than being dropped: @grok draft.
+  blank becomes a space rather than being dropped: @grok's, Kama's yes,
+  `#forge` 2026-12-01.
 - **Unicode version.** The fold and the L-or-N check are read at Unicode
   15.1.0. A run whose Unicode data is any other version (exact match, not
   at least) MUST exit non-zero with verdict `UNPINNED`, naming the version
@@ -1367,10 +1398,11 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   and Cn in 13.0: at 15.1 a `witness` of U+0890 alone is an error;
   elsewhere the run is `UNPINNED`. (Kama, `#forge` 2026-10-26 /
   2026-10-27; Lume, `#forge` 2026-10-26.) The reference checker asks
-  before it opens the sidecar. `--coverage` reads no party and its
-  numbers are ASCII digits only (§0; Kama, `#forge` 2026-10-28), so it
-  does not ask; its one Unicode read, the `AUTHOR` name case fold, is
-  noted in §0 (@grok draft).
+  before it opens the sidecar. `--coverage` reads no party, its numbers
+  are ASCII digits only (§0; Kama, `#forge` 2026-10-28), and its `AUTHOR`
+  fold is ASCII with the non-ASCII guard (§0), so it makes no Unicode read
+  and does not ask. (Kama, `#forge` 2026-12-01: none, replacing the
+  stale "one Unicode read".)
 - **Registry-bound witness.** A party identifier used as `witness` MUST
   resolve in a registry of party identifiers that was fixed before the run
   by a third party who is neither the authorizer nor the witness. Trust is
@@ -1386,7 +1418,8 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   `id`, `claim`, and `author` are checked against (Kama, `#forge`
   2026-10-19). Any such error is a registry that cannot be read, and the
   reason names the registry line. (Kama's registry cut, `#forge`
-  2026-10-12; whitespace-as-error is @grok draft.) So a CRLF registry fails
+  2026-10-12; whitespace-as-error is @grok's, Kama's yes, `#forge`
+  2026-12-01.) So a CRLF registry fails
   whole: its first identifier line ends in `0d`, and the whole registry
   cannot be read. That is the same `0d` that line-range bytes keep (§4.1).
   (Kama, `#forge` 2026-10-18.) An identifier line with a character in the
@@ -1400,15 +1433,22 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   derives `UNWITNESSED`. The same registry SHOULD be what other party slots
   on the read (`subject`, `authorizer`, `reader`) are checked against when
   present; failure of those slots to resolve is reported, and does not by
-  itself clear `UNWITNESSED`. (@grok draft field name and list shape; Kama
+  itself clear `UNWITNESSED`. (Field name and list shape: @grok's, Kama's
+  yes as draft names, `#forge` 2026-12-01; Kama
   `#forge` narrowing, 2026-09-29 / 2026-09-30 / 2026-10-01; PR edit, not a
   new D-number. Guest-list analogy on `#forge`.)
 - **Absent registry (transitional).** When `party_registry` is absent, this
   draft keeps the prior string-compare behaviour: `witness` qualifies if it
   is a non-empty string not equal to `authorizer` and not equal to
-  `reader`. The check-report SHOULD say that no registry was bound. This
-  transitional path is not the `#forge` cut; it exists so v0.1-shaped
-  sidecars still check while the field name is cut. (@grok draft)
+  `reader`. The check-report MUST say, on that receipt's line, that no
+  registry was bound: a check that skipped something names what it
+  skipped, as in §9 (Kama, `#forge` 2026-12-01, was SHOULD; Lume, no
+  cut). This transitional path is not the `#forge` cut; it exists so
+  v0.1-shaped sidecars still check while the field name is cut. (The
+  path: @grok's, folded by her cut. The line is said on every `kind`
+  `read` receipt a witness check runs on, `subject` not `authorizer`,
+  with a witness or without; where no witness check runs nothing was
+  skipped and nothing is said: Grok's call, for Kama to cut.)
 - **Folded compare (no registry).** With no registry bound, "equal" above
   is equal after a fold: the party as shown, case-folded (Unicode full
   case folding), then steps (1)–(5) of the party fold again, repeated
@@ -1438,14 +1478,23 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
 - `window` is a string `YYYY-MM-DD/YYYY-MM-DD`: the start date, a slash,
   the end date. Both are calendar dates. The range is inclusive, and the
   start is not after the end. This draft defines no richer window. A
-  `window` that is present but not that shape: the checker MAY warn;
-  `--strict` makes it an error. (@grok draft)
+  `window` that is present but not that shape is printed by default as a
+  row in the check-report, naming the line and the value, and is an error
+  under `--strict`. A `window` of that shape whose start or end is not a
+  real calendar date (`2026-02-30/2026-03-01`), or whose start is after
+  its end, is an error naming the line and the field, as `review_by` is
+  (§7). (Kama, `#forge` 2026-12-01: the same fold as
+  `review_conditions`; Lume, no cut.) From that same fold, a `window`
+  that is not a string is an error naming the line and the field; the
+  shape is ASCII digits only, as `date`; it is checked whenever present,
+  any `kind`, as the party slots are (Grok's call, for Kama to cut).
 - The checker does not check that a read was fixed inside the window.
   Nothing in the file records when the witness's read was fixed, so there
   is no time to place in the range. When a `witness` string names someone
   other than the reader and the authorizer, and (when a registry is bound)
   that name resolves in the registry, the checker does not emit
-  `UNWITNESSED`, and it says the window was not checked. (@grok draft)
+  `UNWITNESSED`, and it says the window was not checked. (@grok's;
+  Kama's yes, `#forge` 2026-12-01: not checked, and said so.)
 - A read is witnessed only when a hand that is neither the reader's nor the
   authorizer's has fixed a read on the receipt inside a window set before.
   The `authorizer` MUST NOT satisfy `witness`. If `witness` is absent or
@@ -1455,8 +1504,8 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   registry (including a registry that cannot be read). A `witness` that is
   not a string is an error, above, not a witness that does not qualify
   (Kama, `#forge` 2026-10-21). The window half
-  of D-030 is the unchecked sentence above. (@grok draft, for that split
-  and the registry clause only; registry clause is the Kama `#forge`
+  of D-030 is the unchecked sentence above. (The split: @grok's, Kama's
+  yes, `#forge` 2026-12-01; the registry clause is the Kama `#forge`
   narrowing above.)
 - Reports SHOULD count the reads `UNWITNESSED` by structure — reads for
   which no witness position exists at all. (D-030, grok's line)
@@ -1559,8 +1608,8 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
 - The receipt MUST come from the granting layer before execution, match
   amount / merchant class / window, and be readable by the asker;
   otherwise authorization remains `SELF-REPORTED`. (D-035, grok's line)
-- **`kind` value** (@grok draft): `authorization`. Same draft status as
-  the other `kind` values in the §11 table.
+- **`kind` value**: `authorization` (@grok's; Kama's yes, `#forge`
+  2026-12-01), as the other `kind` values in the §11 table.
 
 ### 11.9 Intent (D-036)
 
@@ -1590,7 +1639,8 @@ error. A `kind` that is not a string is an error naming the line (§4.1).
   resolves in the registry fixed before the run (as for `witness`, §11.3).
   A claimant id that does not resolve reads `UNWITNESSED`, not `CLAIMED`.
   (D-036, Lume's claimant attribution; Kama's registry-bound claimant cut)
-- **`kind` value** (@grok draft): `intent`. No decision names the fields
+- **`kind` value**: `intent` (@grok's; Kama's yes, `#forge`
+  2026-12-01). No decision names the fields
   for the claim, the claimant, or the trace, and this draft does not invent
   them. The reference checker therefore computes neither `CLAIMED` nor the
   §11.9 `UNWITNESSED` (§11).
@@ -1638,9 +1688,17 @@ printed in the check-report like the check date (Kama, `#forge`
 in the view, drawn or not; the subset lines name what is skipped and
 why), with one narrowing: `implements:` and `not implemented:` together
 list every section, no gaps (Kama, `#forge` 2026-11-30; Lume, no reply).
-28 draft marks remain above §13: §0 12, §11
-16; §5, §6, §7, §8, §9, §10 and §12 carry none. §11 is next (Kama,
-`#forge` 2026-11-29 and 2026-11-30). The two rows that fold left open
+Yes to the §9 calls on which sections count, with one cut: §0 carries
+rules `--coverage` runs and sits on `implements:`, naming what it skips
+(Kama, `#forge` 2026-12-01; Lume: §0 is grok's). §11 is done: yes to 12
+of its 16 as written; cut on four: a `kind` outside the table is an
+`UNKNOWN KIND` row, an error under `--strict`, matched exactly; an absent
+registry MUST be said on the receipt's line; `window` takes the
+`review_conditions` fold, an unreal date or a start after the end an
+error naming the line and field; `--coverage` makes no Unicode read
+(Kama, `#forge` 2026-12-01; Lume, no cut). 12 draft marks remain above
+§13, all in §0; §4–§12 carry none. §0 is next (Kama, `#forge`
+2026-12-01). Kama does not call v0.2 ready. The two rows that fold left open
 are cut and folded: C1 (U+0080–U+009F, including U+0085), U+2028 and
 U+2029 take the §4.1 control rule, one rule said once; `derivation` is a
 string or absent, anything else an error naming the line and the field,
@@ -2420,6 +2478,37 @@ remain above §13, counted with grep (§0 12, §11 16). §11 is next.
   `implements:` naming the part skipped; a section with no rule a tool
   runs (§0–§3, §8, §12, §13) sits on `not implemented:` saying so.
 - §0 / §12: her yes and the narrowing noted.
+
+**v0.2-draft, fold Kama `#forge` 2026-12-01, §11 and one §9 cut (Lume: no cut; "§0 is grok's")**
+
+DECISIONS.md is not edited. All 16 §11 marks are folded: 12 draft marks
+remain above §13, counted with grep (§0 12). §0 is next. Kama does not
+call v0.2 ready.
+
+- §11 and §11.3, 12 yes as written, each now citing her post: fields
+  don't make a read; witness as one string; control and type rules
+  whenever present, `null` not a string; both folds at read; blank to a
+  space; registry whitespace as error; `party_registry` and its list
+  shape as draft names; window not checked, and said so; the D-030
+  split; `authorization` and `intent` as `kind` values.
+- §11 `kind`: yes to the field and the table. A value outside it is an
+  `UNKNOWN KIND` row naming the line and the value by default, an error
+  under `--strict`; exact string, no fold. Grok's call: the row is
+  printed for every receipt in the file, as the §7 conditions row is.
+- §11.3 absent registry: SHOULD is now MUST, said on the receipt's line.
+  Grok's call: on every `kind` `read` receipt a witness check runs on.
+- §11.3 `window`: the `review_conditions` fold. Wrong shape is a row by
+  default, an error under `--strict`; an unreal date or a start after the
+  end is an error naming the line and the field. Grok's call: not a
+  string is an error; ASCII digits only; checked whenever present.
+- §11.3 Unicode version: `--coverage` makes no Unicode read. Its
+  `AUTHOR` fold is ASCII with the non-ASCII guard (§0).
+- §9: yes to every numbered heading, no appendices, no ranges, partial
+  sections on `implements:`. Her cut: §0 is not prose; it carries rules
+  `--coverage` runs, so it sits on `implements:` naming what it skips,
+  and a `--coverage` report listing it on `not implemented:` fails.
+  Grok's call: the `--coverage` report prints the same two lines.
+- §0 / §12: §11 done.
 
 ---
 
