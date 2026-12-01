@@ -4664,5 +4664,217 @@ class ConformanceEverySection(unittest.TestCase):
                 self.assertIn(why, skipped)
 
 
+class Section11Dec01(unittest.TestCase):
+    """Kama #forge 2026-12-01, §11 (Lume: no cut). kind outside the table is
+    an UNKNOWN KIND row naming the line and value by default, an error under
+    --strict, matched as an exact string; an absent registry MUST be said on
+    the receipt's line; window takes the review_conditions fold: wrong shape
+    a row, an error under --strict; an unreal date or a start after the end
+    an error naming line and field, as review_by. Grok's calls: the kind row
+    for every receipt in the file; the no-registry line on every kind read
+    receipt a witness check runs on; window not a string an error, ASCII
+    digits only, whenever present, any kind."""
+
+    def read(self, **kw):
+        return {**receipt("r-1", sha256=sha(RAW)), "kind": "read", "subject": "s",
+                "authorizer": "a", "reader": "r", **kw}
+
+    def test_her_pin_Read_with_subject_not_authorizer_and_no_witness(self):
+        # On 18b5a04: a stderr warning, no report row, nothing computed, exit 0.
+        r = self.read(kind="Read")
+        p = run([r])
+        self.assertIn("  [UNKNOWN KIND] line 1: r-1 kind 'Read' is not one of the §11 classes (", p.stdout)
+        self.assertIn("matched exactly: no §11 mark computed for it", p.stdout)
+        self.assertNotIn("UNWITNESSED", p.stdout)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        strict = run([r], "--strict")
+        self.assertNotEqual(strict.returncode, 0)
+        self.assertIn("kind is not one of the §11 classes", strict.stderr)
+
+    def test_kind_matches_as_an_exact_string_no_fold(self):
+        for kind in ("READ", "read ", " read", "\uff52\uff45\uff41\uff44", "re\u200bad", "bounded_run"):
+            with self.subTest(kind=kind):
+                p = run([self.read(kind=kind)])
+                self.assertIn(f"[UNKNOWN KIND] line 1: r-1 kind {kind!r} is not one", p.stdout)
+
+    def test_every_kind_in_the_table_prints_no_row(self):
+        for kind in ("escalation", "seam", "read", "control", "bounded-run", "access",
+                     "process", "authorization", "intent"):
+            with self.subTest(kind=kind):
+                p = run([{**receipt("r-1", sha256=sha(RAW)), "kind": kind}])
+                self.assertNotIn("UNKNOWN KIND", p.stdout)
+                self.assertNotIn("kind is not one of", p.stderr)
+
+    def test_unknown_kind_row_names_every_line_superseded_too(self):
+        # Grok's call: every receipt in the file, as REVIEW CONDITIONS.
+        p = run([{**receipt("r-1", sha256=sha(RAW)), "kind": "invoice"},
+                 {**receipt("r-2", supersedes="r-1", sha256=sha(RAW)), "kind": "Intent"}])
+        self.assertIn("[UNKNOWN KIND] line 1: r-1 kind 'invoice'", p.stdout)
+        self.assertIn("[UNKNOWN KIND] line 2: r-2 kind 'Intent'", p.stdout)
+        self.assertEqual(p.returncode, 0)
+
+    def test_printed_kind_takes_the_control_rule(self):
+        for ch in ("\x07", "\x7f", "\x85", "\u2028"):
+            with self.subTest(ch=hex(ord(ch))):
+                p = run([self.read(kind="re" + ch + "ad")])
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn("line 1 field 'kind' contains control character", p.stderr)
+
+    def test_no_registry_is_said_on_the_receipts_line(self):
+        for kw in ({}, {"witness": "a"}, {"witness": "w-hand"}):
+            with self.subTest(**kw):
+                out = run([self.read(**kw), receipt("r-2", sha256=sha(RAW))]).stdout
+                block = out[out.index("] r-1: claim r-1"):out.index("] r-2: claim r-2")]
+                self.assertIn("note: no party_registry bound; transitional string-compare", block)
+
+    def test_no_registry_line_not_said_where_no_witness_check_runs(self):
+        # Grok's call: subject is the authorizer, so no witness check ran.
+        out = run([self.read(subject="a")]).stdout
+        self.assertNotIn("no party_registry bound", out)
+
+    def test_her_pin_window_with_a_date_that_is_not_real(self):
+        # On 18b5a04: a stderr warning, exit 0.
+        p = run([self.read(witness="w-hand", window="2026-02-30/2026-03-01")])
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("error: receipt on line 1 field 'window' is '2026-02-30/2026-03-01': "
+                      "start 2026-02-30 is not a real calendar date (§11.3)", p.stderr)
+        p = run([self.read(witness="w-hand", window="2026-03-01/2026-13-01")])
+        self.assertIn("field 'window' is '2026-03-01/2026-13-01': end 2026-13-01 is not a real "
+                      "calendar date", p.stderr)
+
+    def test_her_pin_window_that_ends_before_it_starts(self):
+        p = run([self.read(witness="w-hand", window="2026-03-02/2026-03-01")])
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("error: receipt on line 1 field 'window' is '2026-03-02/2026-03-01': "
+                      "starts 2026-03-02, after it ends 2026-03-01 (§11.3)", p.stderr)
+
+    def test_a_one_day_window_is_fine(self):
+        p = run([self.read(witness="w-hand", window="2026-03-01/2026-03-01")])
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("WINDOW SHAPE", p.stdout)
+
+    def test_window_of_another_shape_is_a_row_and_strict_fails(self):
+        for w in ("w", "2026-9-1/2026-09-30", "2026-09-01", "2026-09-01/2026-09-30/2026-10-01",
+                  "2026-09-01 / 2026-09-30", "\u0662026-09-01/2026-09-30", "20260901/20260930", ""):
+            with self.subTest(w=w):
+                r = self.read(witness="w-hand", window=w)
+                p = run([r])
+                self.assertIn(f"  [WINDOW SHAPE] line 1: r-1 window {w!r} is not "
+                              "YYYY-MM-DD/YYYY-MM-DD (§11.3)", p.stdout)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertNotEqual(run([r], "--strict").returncode, 0)
+
+    def test_window_that_is_not_a_string_is_an_error(self):
+        for w in (None, 7, True, ["2026-09-01", "2026-09-30"], {"start": "2026-09-01"}):
+            with self.subTest(w=w):
+                p = run([self.read(witness="w-hand", window=w)])
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn("receipt on line 1 field 'window' is ", p.stderr)
+                self.assertIn("not a string", p.stderr)
+
+    def test_window_is_checked_whenever_present_any_kind(self):
+        r = {**receipt("r-1", sha256=sha(RAW)), "window": "2026-02-30/2026-03-01"}
+        p = run([r])
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("field 'window'", p.stderr)
+        p = run([{**r, "window": "soon"}])
+        self.assertIn("[WINDOW SHAPE] line 1: r-1 window 'soon'", p.stdout)
+
+    def test_printed_window_takes_the_control_rule(self):
+        p = run([self.read(witness="w-hand", window="soon\u2028[OK]")])
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("line 1 field 'window' contains control character U+2028", p.stderr)
+
+    def test_spec_says_it(self):
+        text = (ROOT / "SPEC.md").read_text(encoding="utf-8")
+        s11 = text[text.index("## 11. Receipt classes"):text.index("### 11.1 ")]
+        s113 = text[text.index("### 11.3 "):text.index("### 11.4 ")]
+        self.assertIn("`UNKNOWN KIND` row", s11)
+        self.assertNotIn("MAY warn", s11 + s113)
+        self.assertIn("The check-report MUST say, on that receipt's line, that no\n  registry was bound", s113)
+        self.assertIn("makes no Unicode read", s113)
+        self.assertNotIn("one Unicode read, the", s113)
+
+
+class Section0OnImplements(unittest.TestCase):
+    """Kama #forge 2026-12-01, §9: §0 is not prose; it carries rules
+    --coverage runs (ASCII-only digits, the ASCII AUTHOR fold), so it sits
+    on implements: naming what it skips. Pin: a --coverage report that lists
+    §0 under not implemented: fails. The coverage report prints the two
+    lines: Grok's call. --coverage makes no Unicode read."""
+
+    def cover(self, checker=CHECK, pre=()):
+        return subprocess.run([sys.executable, *pre, str(checker), "--coverage",
+                               str(ROOT / "SPEC.md"), str(ROOT / "DECISIONS.md"), "--pin", "565"],
+                              capture_output=True, text=True)
+
+    def test_section_0_sits_on_implements_naming_what_it_skips(self):
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        done = next(l for l in out.splitlines() if l.startswith("  implements: "))
+        skipped = next(l for l in out.splitlines() if l.startswith("  not implemented: "))
+        self.assertIn("§0 for --coverage: ", done)
+        self.assertIn("digits 0-9 only, the a-z author-name fold (not ", done)
+        self.assertNotIn("§0", skipped)
+        self.assertIn("§1, §2, §3, §8, §12, §13 (prose, no rule a tool runs)", skipped)
+
+    def test_coverage_report_prints_the_two_lines(self):
+        why = not_a_checkout(ROOT)
+        if why:
+            self.skipTest(why)
+        p = self.cover()
+        self.assertIn("\n  implements: core: ", p.stdout)
+        self.assertIn("\n  not implemented: §5.4 ", p.stdout)
+        self.assertIn("coverage: 0 gap(s)", p.stdout)
+        self.assertEqual(p.returncode, 0, p.stdout)
+
+    def test_her_pin_coverage_report_listing_0_on_not_implemented_fails(self):
+        why = not_a_checkout(ROOT)
+        if why:
+            self.skipTest(why)
+        src = CHECK.read_text(encoding="utf-8")
+        moved = src.replace('"§1, §2, §3, §8, §12, §13 (prose', '"§0, §1, §2, §3, §8, §12, §13 (prose', 1)
+        moved = moved.replace("also §0 for --coverage: ", "also ", 1)
+        self.assertNotEqual(moved, src)
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "check.py"
+            bad.write_text(moved, encoding="utf-8")
+            p = self.cover(bad)
+        self.assertIn("  [SUBSET] §0: on not implemented:, but --coverage runs its rules", p.stdout)
+        self.assertIn("coverage: 1 gap(s)", p.stdout)
+        self.assertEqual(p.returncode, 1)
+
+    def test_coverage_section_gaps(self):
+        mod = load_check()
+        self.assertEqual(mod.coverage_section_gaps(), [])
+        self.assertEqual([g[:2] for g in mod.coverage_section_gaps("§4", "§0, §1")],
+                         [("SUBSET", "§0")])
+        self.assertIn("not on implements:", mod.coverage_section_gaps("§4", "§1")[0][2])
+
+    def test_coverage_makes_no_unicode_read(self):
+        # unicodedata replaced by a module that fails on any use: --coverage
+        # still reads 0 gaps, since it makes no Unicode read (Kama).
+        why = not_a_checkout(ROOT)
+        if why:
+            self.skipTest(why)
+        poison = ("import sys, types, runpy\n"
+                  "class Poison(types.ModuleType):\n"
+                  "    def __getattr__(self, name):\n"
+                  "        raise RuntimeError('unicodedata.' + name + ' read')\n"
+                  "sys.modules['unicodedata'] = Poison('unicodedata')\n"
+                  "sys.argv = sys.argv[1:]\n"
+                  "runpy.run_path(sys.argv[0], run_name='__main__')\n")
+        p = self.cover(pre=("-c", poison))
+        self.assertNotIn("unicodedata.", p.stderr)
+        self.assertIn("coverage: 0 gap(s)", p.stdout)
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_spec_section_9_says_it(self):
+        text = (ROOT / "SPEC.md").read_text(encoding="utf-8")
+        s9 = text[text.index("## 9. Conformance"):text.index("## 10. ")]
+        self.assertIn("(§1–§3, §8, §12, §13)", s9)
+        self.assertNotIn("§0–§3", s9)
+        self.assertIn("§0 is not prose", s9)
+
+
 if __name__ == "__main__":
     unittest.main()

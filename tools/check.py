@@ -129,9 +129,20 @@
 #          distinct as spelled, not shown to be someone else. Homoglyphs
 #          still pass (Kama #forge 2026-10-22; Lume #forge 2026-10-22, DICP
 #          not Cf; fold order @grok draft). Registry bound: unchanged.
-#          window is YYYY-MM-DD/YYYY-MM-DD
-#          and is not checked against a time. subject does not make a receipt
-#          a read.
+#          Absent party_registry is said on the receipt's line, every kind
+#          read receipt a witness check runs on (MUST: Kama #forge
+#          2026-12-01; which receipts: Grok's call).
+#          window is YYYY-MM-DD/YYYY-MM-DD, ASCII digits, and is not checked
+#          against a time (Kama #forge 2026-12-01, the review_conditions
+#          fold): another shape is a [WINDOW SHAPE] row naming the line and
+#          value, an error under --strict; that shape with a date that is not
+#          real (2026-02-30) or a start after the end is an error naming the
+#          line and field, as review_by. Not a string: an error; whenever
+#          present, any kind (Grok's call). subject does not make a receipt
+#          a read. kind matches as an exact string, no fold; a kind outside
+#          the §11 table is an [UNKNOWN KIND] row naming the line and value,
+#          an error under --strict (Kama #forge 2026-12-01), for every
+#          receipt in the file, as [REVIEW CONDITIONS] (Grok's call).
 #   §4.6   draft normative names, @grok's proposal, not an adopted decision.
 #          Missing every-receipt names: warnings by default, errors with --strict.
 # Not implemented: UNREAD, SELF-READ, UNTESTED, UNBOUNDED, SELF-REPORTED,
@@ -163,6 +174,11 @@
 # is whitespace-folded (§4.1 list) only to find its event (Kama #forge 2026-10-30). So coverage
 # does not ask the Unicode version: the AUTHOR name compare folds ASCII only,
 # and a non-ASCII name is NOT COMPARED (SPEC §0; Kama #forge 2026-11-21).
+# It makes no Unicode read at all (SPEC §11.3; Kama #forge 2026-12-01).
+# The coverage report prints the implements: and not implemented: lines too
+# (Grok's call, SPEC §9): §0 carries rules --coverage runs, so §0 sits on
+# implements:, and a report that lists it on not implemented: fails (Kama
+# #forge 2026-12-01).
 #
 # Pin (--pin ID; SPEC §0 "Pin"; Lume and Kama #forge cuts, 2026-10-05):
 # the closed set is the one the pin post lists, and the pin id is an input
@@ -282,9 +298,43 @@ def v02_notes(r):
         notes.append(why)
     if "kind" in r and r["kind"] not in KINDS:
         notes.append("kind is not one of the §11 classes (" + ", ".join(sorted(KINDS)) + ")")
-    if "window" in r and not window_ok(r["window"]):
+    if "window" in r and not window_shape_ok(r["window"]):
         notes.append("window must be YYYY-MM-DD/YYYY-MM-DD (§11.3)")
     return notes
+
+
+def unknown_kind(r):
+    """Why a receipt's kind is outside the §11 table, or None.
+
+    Kama #forge 2026-12-01: MAY warn was a silent skip ("Read" on a receipt
+    whose subject is not its authorizer, with no witness, computed nothing
+    and exited 0), so the default run prints a row naming the line and the
+    value; an error under --strict (v02_notes). An exact string, no fold,
+    as ids: "Read", "read " and fullwidth "read" are outside the table. A
+    kind that is not a string is an error before this runs."""
+    kind = r.get("kind")
+    if not isinstance(kind, str) or kind in KINDS:
+        return None
+    return (f"kind {kind!r} is not one of the §11 classes "
+            f"({', '.join(sorted(KINDS))}), matched exactly: no §11 mark computed for it")
+
+
+def kind_rows(receipts):
+    """[UNKNOWN KIND] rows, by line, for every receipt in the file, superseded
+    or not, as REVIEW CONDITIONS (Grok's call, SPEC §11)."""
+    return [("UNKNOWN KIND", f"line {n}: {r['id']} {unknown_kind(r)}")
+            for n, r in enumerate(receipts, 1) if unknown_kind(r)]
+
+
+def window_rows(receipts):
+    """[WINDOW SHAPE] rows: a window present but not YYYY-MM-DD/YYYY-MM-DD
+    (Kama #forge 2026-12-01, the review_conditions fold: a row by default,
+    an error under --strict). An unreal date or a start after the end in
+    that shape is an error at load (check_field_types)."""
+    return [("WINDOW SHAPE", f"line {n}: {r['id']} window {r['window']!r} is not "
+                             "YYYY-MM-DD/YYYY-MM-DD (§11.3)")
+            for n, r in enumerate(receipts, 1)
+            if isinstance(r.get("window"), str) and not window_shape_ok(r["window"])]
 
 
 def no_conditions(r):
@@ -347,14 +397,31 @@ def ymd_ok(value):
     return True
 
 
+# §11.3 window: ASCII digits only, as date (Grok's call, SPEC §11.3).
+WINDOW_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)
+
+
+def window_shape_ok(value):
+    """The window's shape, YYYY-MM-DD/YYYY-MM-DD, dates not yet read (§11.3)."""
+    return isinstance(value, str) and WINDOW_SHAPE.fullmatch(value) is not None
+
+
+def window_error(value):
+    """Why a window of the right shape is an error, or None (Kama #forge
+    2026-12-01: a date that is not real, or a start after the end, is an
+    error naming the line and the field, as review_by)."""
+    start, end = value.split("/")
+    for name, part in (("start", start), ("end", end)):
+        if not ymd_ok(part):
+            return f"{name} {part} is not a real calendar date"
+    if date.fromisoformat(start) > date.fromisoformat(end):
+        return f"starts {start}, after it ends {end}"
+    return None
+
+
 def window_ok(value):
     """Inclusive date range: YYYY-MM-DD/YYYY-MM-DD, start not after end."""
-    if not isinstance(value, str) or value.count("/") != 1:
-        return False
-    start, end = value.split("/")
-    if not ymd_ok(start) or not ymd_ok(end):
-        return False
-    return date.fromisoformat(start) <= date.fromisoformat(end)
+    return window_shape_ok(value) and window_error(value) is None
 
 
 def _strict_json_object(line: str, n: int):
@@ -653,6 +720,19 @@ def check_field_types(r, n):
     if "review_conditions" in r and not isinstance(r["review_conditions"], str):
         sys.exit(f"error: receipt on line {n} field 'review_conditions' is "
                  f"{json_type(r['review_conditions'])}, not a string")
+    # Kama #forge 2026-12-01: window takes the review_conditions fold. Not a
+    # string is an error naming the line and the field (Grok's call, from
+    # that fold); the right shape with a date that is not real, or a start
+    # after the end, is an error naming the line and the field, as review_by.
+    # Another shape is a row (window_rows). Whenever present, any kind.
+    if "window" in r:
+        if not isinstance(r["window"], str):
+            sys.exit(f"error: receipt on line {n} field 'window' is "
+                     f"{json_type(r['window'])}, not a string")
+        if window_shape_ok(r["window"]):
+            why = window_error(r["window"])
+            if why:
+                sys.exit(f"error: receipt on line {n} field 'window' is {r['window']!r}: {why} (§11.3)")
     target = r.get("supersedes")
     if target is not None and not isinstance(target, str):
         sys.exit(f"error: receipt on line {n} field 'supersedes' is {json_type(target)}, "
@@ -667,6 +747,7 @@ def check_field_types(r, n):
 # not printed). source.lines, date and review_by are shape-checked, so a
 # control cannot reach the report through them.
 PRINTED_STRINGS = (("disputed",), ("derivation",), ("supersedes",), ("party_registry",),
+                   ("kind",), ("window",),
                    ("source", "uri"), ("source", "form_used"), ("source", "canonical"),
                    ("source", "span"))
 
@@ -1790,6 +1871,12 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
     print(f"coverage check — {spec.name} against {decisions.name}")
     print(f"  spec sha256 {hashlib.sha256(spec.read_bytes()).hexdigest()}")
     print(f"  decisions sha256 {hashlib.sha256(decisions.read_bytes()).hexdigest()}")
+    # §9: the coverage report says the subset too, since §0's rules run here
+    # (Grok's call, SPEC §9; Kama #forge 2026-12-01: §0 on implements:).
+    print("  checked by tools/check.py (SPEC v0.2-draft subset, next two lines)")
+    print(f"  implements: {IMPLEMENTS}")
+    print(f"  not implemented: {NOT_IMPLEMENTED}")
+    subset_gaps = coverage_section_gaps()
     spec_text = lf_text(spec)  # one reader for both files (Kama #forge 2026-11-03)
     cited_pin = spec_pin(spec_text)
     if pin is None or cited_pin is None or cited_pin[0] != pin:
@@ -1827,7 +1914,7 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
         print(f"    {note}")
     events = sorted({pin, *(r[1] for r in reads if r[1])}, key=int)
     print(f"  NOT CHECKED: authorship of {', '.join(events)} (Pulse not readable)")
-    gaps = tree_unread + read_gaps + gaps
+    gaps = subset_gaps + tree_unread + read_gaps + gaps
     folded = set(cited) & set(closed)
     print(f"  pinned and closed in {decisions.name}: {len(closed)}")
     print(f"  cited in SPEC §1–§11: {len(folded)}; dropped: {len(dropped & set(closed))}\n")
@@ -1856,7 +1943,11 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
 # and the rest, and a subset line must not read as a row.
 IMPLEMENTS = ("core: §4.1 with its errors (types, the control rule, exact ids), "
               "§5.1 machine verdicts, the disputed mark read and never computed, §6; "
-              "also §4 the sidecar read as bytes, "
+              "also §0 for --coverage: fold sources both ways, the pin and its reads, "
+              "digits 0-9 only, the a-z author-name fold (not that a quote matches its "
+              "Pulse post, a reader's check, nor the reading notes on citations, draft "
+              "labels and process), "
+              "§4 the sidecar read as bytes, "
               "§4.2 forms raw-bytes and lines-utf8-nl (not carried vs pointed, "
               "survivability), "
               "§4.6 draft names (absence warned, an error under --strict), "
@@ -1878,7 +1969,27 @@ NOT_IMPLEMENTED = ("§5.4 scheduled emission (outside one run), "
                    "§11.8, §11.9 (no decision names their fields), "
                    "§4.3, §4.4, §4.5 what a writer states (only their draft names "
                    "are checked present), "
-                   "§0, §1, §2, §3, §8, §12, §13 (prose, no rule a tool runs)")
+                   "§1, §2, §3, §8, §12, §13 (prose, no rule a tool runs)")
+
+# §0 carries rules --coverage runs (Kama #forge 2026-12-01): it sits on
+# implements:, and a --coverage report that lists it on not implemented:
+# fails.
+COVERAGE_SECTIONS = ("0",)
+
+
+def coverage_section_gaps(implements=IMPLEMENTS, not_implemented=NOT_IMPLEMENTED):
+    """A section whose rules --coverage runs, said not to be implemented, or
+    missing from implements: (§9; Kama #forge 2026-12-01)."""
+    imp, skip = SECTION_REF.findall(implements), SECTION_REF.findall(not_implemented)
+    gaps = []
+    for sec in COVERAGE_SECTIONS:
+        if sec in skip:
+            gaps.append(("SUBSET", f"§{sec}", "on not implemented:, but --coverage runs its rules "
+                         "(digits 0-9 only, the a-z author-name fold); it goes on implements:"))
+        elif sec not in imp:
+            gaps.append(("SUBSET", f"§{sec}", "not on implements:, but --coverage runs its rules "
+                         "(digits 0-9 only, the a-z author-name fold)"))
+    return gaps
 
 SECTION_HEADING = re.compile(r"^#{2,3} ([0-9]+(?:\.[0-9]+)?)\.? ", re.M)
 SECTION_REF = re.compile(r"§([0-9]+(?:\.[0-9]+)?)")
@@ -1956,8 +2067,9 @@ def main():
         ap.error("a receipts file is required unless --coverage is given")
 
     # §11.3: Unicode version first, before the sidecar is opened and so
-    # before any party is read (Kama #forge 2026-10-26/27; @grok draft: the
-    # coverage run reads no party and does not ask).
+    # before any party is read (Kama #forge 2026-10-26/27). The coverage run
+    # reads no party and makes no Unicode read, so it does not ask (Kama
+    # #forge 2026-12-01).
     found = unicode_pin_gap()
     if found is not None:
         why = (f"this interpreter's Unicode data is {found}; SPEC §11.3 names "
@@ -1994,7 +2106,7 @@ def main():
     sidecar = hashlib.sha256(args.receipts_file.read_bytes()).hexdigest()
     print(f"receipts check — {args.receipts_file.name}")
     print(f"  {len(receipts)} receipts, {len(superseded)} superseded, sampling {len(pool)}")
-    for label, row in forks + condition_rows(receipts):
+    for label, row in forks + condition_rows(receipts) + kind_rows(receipts) + window_rows(receipts):
         print(f"  [{label}] {row}")
     # §9 (Kama #forge 2026-11-29): core still prints DISPUTED when present.
     # Grok's call: on any receipt in the run's view, drawn or not; the mark
