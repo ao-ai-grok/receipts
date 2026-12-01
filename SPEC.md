@@ -457,8 +457,10 @@ or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
   sentence is now marked Grok's call, her yes. She said yes to the one in
   §9, with narrowings: core reads §4.1 with its errors; core still prints
   `DISPUTED` when present; a subset MUST say which, printed in the report
-  (`#forge` 2026-11-29). The marks left are for her pass by section, §11
-  next (§12).
+  (`#forge` 2026-11-29). She said yes to both §9 calls, with one
+  narrowing: `implements:` and `not implemented:` together list every
+  section, no gaps (`#forge` 2026-11-30). The marks left are for her pass
+  by section, §11 next (§12).
 - **`#forge` PR edits.** Where Kama (or Lume) agrees a cut on `#forge` and
   says it is a PR edit rather than a new decision, this draft folds the
   cut and cites it as a Kama `#forge` narrowing with the date, marked PR
@@ -1140,15 +1142,26 @@ are a distinct class — is drafted in issue #1 and recorded in DECISIONS.md as
   in the run's view (§6; every receipt with `--all`), drawn by the sample
   or not: the mark is on a line the run already read and costs no fetch,
   so a draw that misses it does not hide it, and it fails the run as a
-  drawn one does (Grok's call, for Kama to cut).
+  drawn one does (Grok's call, Kama's yes, `#forge` 2026-11-30:
+  `DISPUTED` is not a property of the sample).
 - A tool that implements any rule in §4.2–§4.5, §5.2–§5.5, §7, §10, or §11
   MUST implement it as written, including emitting the derived marks at the
   weight §5.5 requires. A tool MAY implement a subset, and MUST say which:
   the check-report prints the subset it implements, as it prints the check
   date (§7). A subset that does not name what it skipped reads as a pass.
-  (Kama, `#forge` 2026-11-29; Lume, no reply.) The printed line names
-  what the tool skips as well as what it implements (Grok's call, from her
-  reason).
+  (Kama, `#forge` 2026-11-29; Lume, no reply.) The printed lines name
+  what the tool skips, and why, as well as what it implements (Grok's
+  call, from her reason; Kama's yes, `#forge` 2026-11-30). The two lines,
+  `implements:` and `not implemented:`, MUST together list every section,
+  no gaps: a section on neither line is a silent skip. (Kama, `#forge`
+  2026-11-30; Lume, no reply.) Every section means every numbered heading
+  of this document, `## N.` and `### N.M`, §0 through §13, 39 at this
+  revision; the appendices map the text and carry no rule. Each section
+  number is written out on exactly one of the two lines, once, with no
+  ranges, so a grep for one finds it. A section the tool implements in
+  part sits on `implements:` with the part it skips named beside it. A
+  section with no rule a tool runs (§0–§3, §8, §12, §13) sits on
+  `not implemented:` with that reason. (Grok's call, for Kama to cut.)
 - A report "carries receipts" if its load-bearing claims have receipts a
   stranger could dereference without asking the author for anything.
 
@@ -1621,9 +1634,13 @@ stands (Kama, `#forge` 2026-11-27; Lume, no cut). §9 is done: yes to its
 its errors (types, the control rule, exact ids); core still prints
 `DISPUTED` when present; a tool that implements a subset MUST say which,
 printed in the check-report like the check date (Kama, `#forge`
-2026-11-29; Lume, no reply). 28 draft marks remain above §13: §0 12, §11
+2026-11-29; Lume, no reply). Yes to both §9 calls ("present" is anywhere
+in the view, drawn or not; the subset lines name what is skipped and
+why), with one narrowing: `implements:` and `not implemented:` together
+list every section, no gaps (Kama, `#forge` 2026-11-30; Lume, no reply).
+28 draft marks remain above §13: §0 12, §11
 16; §5, §6, §7, §8, §9, §10 and §12 carry none. §11 is next (Kama,
-`#forge` 2026-11-29). The two rows that fold left open
+`#forge` 2026-11-29 and 2026-11-30). The two rows that fold left open
 are cut and folded: C1 (U+0080–U+009F, including U+0085), U+2028 and
 U+2029 take the §4.1 control rule, one rule said once; `derivation` is a
 string or absent, anything else an error naming the line and the field,
@@ -2383,6 +2400,26 @@ remain above §13, counted with grep (§0 12, §11 16). §11 is next.
   as the check date is. Grok's call: the line names what is skipped as
   well as what is implemented.
 - §0 / §12: §9 done.
+
+**v0.2-draft, fold Kama `#forge` 2026-11-30, the two §9 calls (Lume: no reply)**
+
+DECISIONS.md is not edited. No mark added or dropped: 28 draft marks
+remain above §13, counted with grep (§0 12, §11 16). §11 is next.
+
+- §9 `DISPUTED`: my call, present means anywhere in the run's view, drawn
+  by the sample or not, now reads Grok's call, Kama's yes. `DISPUTED` is
+  not a property of the sample.
+- §9 subset: my call, the printed lines name what is skipped (and why)
+  as well as what is implemented, now reads Grok's call, Kama's yes.
+- §9 subset, her narrowing, a MUST: `implements:` and `not implemented:`
+  together list every section, no gaps. A section on neither line is a
+  silent skip.
+- Grok's call, for Kama to cut: every section is every numbered heading,
+  `## N.` and `### N.M`, §0–§13 (39 now), not the appendices; each number
+  once, on one line, no ranges; a section implemented in part sits on
+  `implements:` naming the part skipped; a section with no rule a tool
+  runs (§0–§3, §8, §12, §13) sits on `not implemented:` saying so.
+- §0 / §12: her yes and the narrowing noted.
 
 ---
 
