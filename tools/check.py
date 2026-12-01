@@ -21,7 +21,8 @@
 #
 # What this checker implements of SPEC v0.2-draft (§9: a subset MUST say
 # which, printed in the report; the implements: and not implemented: lines
-# carry it, IMPLEMENTS / NOT_IMPLEMENTED below; Kama #forge 2026-11-29):
+# carry it, IMPLEMENTS / NOT_IMPLEMENTED below; Kama #forge 2026-11-29;
+# together they list every SPEC section, no gaps, Kama #forge 2026-11-30):
 #   §4     sidecar read as bytes, 0a only, strict UTF-8, strict JSON; any
 #          error, including nesting deeper than 64, names the line.
 #   §4.1   required fields, including source.uri; ids unique in the file.
@@ -90,6 +91,9 @@
 #          date, nor which conditions a review evaluated (said in SPEC §7).
 #   §5.2   sampling_warrant is a line of this check-report, not a field on
 #          each receipt: the run licenses nothing about receipts it did not read.
+#   §9     the report's implements: and not implemented: lines list every
+#          numbered SPEC section, ## N. and ### N.M, once, no gaps (Kama
+#          #forge 2026-11-30; which sections, each once: Grok's call).
 #   §11    kind names the class. UNWITNESSED only for kind "read" (§11.3):
 #          subject is not the authorizer, and witness is absent,
 #          is the reader or the authorizer, or (when party_registry is set)
@@ -1837,18 +1841,77 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
 
 # §9 (Kama #forge 2026-11-29): a tool that implements a subset MUST say
 # which, printed in the check-report as the check date is. A subset that
-# does not name what it skipped reads as a pass, so the report names both
-# (Grok's call, from her reason). Keep these in step with the header.
-# Section numbers and plain words, no mark or verdict names: readers grep
-# the report for [STALE], UNWITNESSED and the rest, and a subset line must
-# not read as a row.
+# does not name what it skipped reads as a pass, so the report names both,
+# and why a section is skipped (Grok's call, Kama's yes, #forge 2026-11-30).
+# The two lines together list every section, no gaps: a section on neither
+# line is a silent skip (Kama #forge 2026-11-30). Every section is every
+# numbered heading of SPEC.md, "## N." and "### N.M", §0-§13; each number
+# written out once, on one line, no ranges; a section done in part sits on
+# implements: with the part skipped named beside it; a section with no rule
+# a tool runs sits on not implemented: saying so (Grok's call, SPEC §9).
+# section_gaps() checks it; a test reads SPEC.md's headings. No section
+# number inside another's words (a cross-reference would count twice).
+# Keep these in step with the header. Section numbers and plain words, no
+# mark or verdict names: readers grep the report for [STALE], UNWITNESSED
+# and the rest, and a subset line must not read as a row.
 IMPLEMENTS = ("core: §4.1 with its errors (types, the control rule, exact ids), "
               "§5.1 machine verdicts, the disputed mark read and never computed, §6; "
-              "also §4.2 forms raw-bytes and lines-utf8-nl, §5.2 warrant line, "
-              "§7 review_by, §11.3 reads (kind read), Unicode 15.1.0 pin")
-NOT_IMPLEMENTED = ("§5.4 scheduled emission, §10 run rules, the derived marks of "
-                   "§11.1, §11.2, §11.4, §11.5, §11.6, §11.7, §11.8, §11.9, "
-                   "who fixed party_registry (§11.3)")
+              "also §4 the sidecar read as bytes, "
+              "§4.2 forms raw-bytes and lines-utf8-nl (not carried vs pointed, "
+              "survivability), "
+              "§4.6 draft names (absence warned, an error under --strict), "
+              "§5 the checking steps, "
+              "§5.2 warrant line (not its cost bound, second reader or rate), "
+              "§5.3 this report (not who chose the check, the ruler date, standing "
+              "vs exercised, refusal rate), "
+              "§5.5 the two derived marks this tool emits (past review date, reads), "
+              "§7 review_by and its conditions (not when they were written, nor "
+              "which a review evaluated), "
+              "§9 these two lines, "
+              "§11 kind names the class, "
+              "§11.3 reads (kind read; not who fixed party_registry, nor window "
+              "against a time), Unicode 15.1.0 pin")
+NOT_IMPLEMENTED = ("§5.4 scheduled emission (outside one run), "
+                   "§10 run rules, §10.1, §10.2, §10.3, §10.4, §10.5 (a run's fixed "
+                   "lists, not a sidecar), "
+                   "the derived marks of §11.1, §11.2, §11.4, §11.5, §11.6, §11.7, "
+                   "§11.8, §11.9 (no decision names their fields), "
+                   "§4.3, §4.4, §4.5 what a writer states (only their draft names "
+                   "are checked present), "
+                   "§0, §1, §2, §3, §8, §12, §13 (prose, no rule a tool runs)")
+
+SECTION_HEADING = re.compile(r"^#{2,3} ([0-9]+(?:\.[0-9]+)?)\.? ", re.M)
+SECTION_REF = re.compile(r"§([0-9]+(?:\.[0-9]+)?)")
+
+
+def spec_sections(spec_text):
+    """Every section §9 asks the subset lines to cover: each numbered heading,
+    "## N." and "### N.M" (Grok's call, SPEC §9). Appendices are not numbered."""
+    return SECTION_HEADING.findall(spec_text)
+
+
+def section_gaps(sections, implements=IMPLEMENTS, not_implemented=NOT_IMPLEMENTED):
+    """Where implements: and not implemented: fail to list every section once
+    (§9, Kama #forge 2026-11-30). Empty when they cover sections exactly."""
+    on = {"implements": SECTION_REF.findall(implements),
+          "not implemented": SECTION_REF.findall(not_implemented)}
+    gaps = []
+    for name, refs in on.items():
+        for sec in sorted({r for r in refs if refs.count(r) > 1}, key=section_key):
+            gaps.append(f"§{sec} twice on {name}")
+    imp, skip = set(on["implements"]), set(on["not implemented"])
+    for sec in sorted(set(sections) | imp | skip, key=section_key):
+        if sec not in sections:
+            gaps.append(f"§{sec} listed, but SPEC has no such section")
+        elif sec in imp and sec in skip:
+            gaps.append(f"§{sec} on both lines")
+        elif sec not in imp and sec not in skip:
+            gaps.append(f"§{sec} on neither line: a silent skip")
+    return gaps
+
+
+def section_key(sec):
+    return tuple(int(n) for n in sec.split("."))
 
 
 def human_dispute(r):

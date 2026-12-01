@@ -4444,9 +4444,14 @@ class ConformanceSubsetAndDisputed(unittest.TestCase):
         out = run([receipt("r-1", sha256=sha(RAW))]).stdout
         skipped = next(l for l in out.splitlines() if l.startswith("  not implemented: "))
         for sec in ("§11.1", "§11.2", "§11.4", "§11.5", "§11.6", "§11.7", "§11.8",
-                    "§11.9", "§10 ", "§5.4", "party_registry"):
+                    "§11.9", "§10 ", "§5.4"):
             with self.subTest(sec=sec):
                 self.assertIn(sec, skipped)
+        # §11.3 is done in part, so it sits on implements: once, naming the
+        # part skipped (Grok's call, SPEC §9, 2026-11-30); on 31731f4 the
+        # skip sat on not implemented: as "(§11.3)", a second listing.
+        done = next(l for l in out.splitlines() if l.startswith("  implements: "))
+        self.assertIn("§11.3 reads (kind read; not who fixed party_registry", done)
         src = CHECK.read_text()
         head = src[src.index("# Not implemented:"):src.index("# Scheduled emission")]
         for mark in ("UNREAD", "SELF-READ", "UNTESTED", "UNBOUNDED", "SELF-REPORTED",
@@ -4533,6 +4538,130 @@ class ConformanceSubsetAndDisputed(unittest.TestCase):
                    receipt("r-2", supersedes="e\u0301", sha256=sha(RAW))])
         self.assertIn("0 superseded", nfc.stdout)  # exact ids: e+U+0301 supersedes nothing
         self.assertIn("[BAD SUPERSEDES] line 2: r-2", nfc.stdout)
+
+
+def load_check():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("check_under_test", CHECK)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def headings(text):
+    """SPEC's numbered sections, read here on their own (not check.py's
+    regex): '## N. ' and '### N.M ' at a line start, ASCII digits."""
+    import re
+    return [m.group(1) for m in re.finditer(r"(?m)^#{2,3} ([0-9]+(?:\.[0-9]+)?)\.? ", text)]
+
+
+def listed(line):
+    import re
+    return re.findall(r"§([0-9]+(?:\.[0-9]+)?)", line)
+
+
+class ConformanceEverySection(unittest.TestCase):
+    """Kama #forge 2026-11-30, §9: implements: and not implemented: together
+    list every section, no gaps; a section on neither line is a silent skip.
+    Pin a report that leaves one out. Which sections, each once, no ranges,
+    parts named beside a section done in part: Grok's call (SPEC §9)."""
+
+    SPEC = ROOT / "SPEC.md"
+
+    def lines(self):
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        get = lambda p: next(l[len(p):] for l in out.splitlines() if l.startswith(p))
+        return get("  implements: "), get("  not implemented: ")
+
+    def test_report_lines_cover_every_spec_section_exactly(self):
+        # Derived from SPEC.md, read from the report. On 31731f4: §0-§3, §4,
+        # §4.3-§4.6, §5, §5.3, §5.5, §7 on neither line... and §11.3 on both.
+        sections = headings(self.SPEC.read_text(encoding="utf-8"))
+        done, skipped = self.lines()
+        done, skipped = listed(done), listed(skipped)
+        self.assertEqual(sorted(set(done) | set(skipped)), sorted(sections))
+        self.assertEqual(set(done) & set(skipped), set())
+        self.assertEqual(len(done) + len(skipped), len(sections), (done, skipped))
+
+    def test_spec_numbers_39_sections_and_says_so(self):
+        text = self.SPEC.read_text(encoding="utf-8")
+        self.assertEqual(len(headings(text)), 39)
+        self.assertIn("39 at this", text[text.index("## 9. Conformance"):text.index("## 10. ")])
+
+    def test_checker_reads_the_same_sections(self):
+        mod = load_check()
+        text = self.SPEC.read_text(encoding="utf-8")
+        self.assertEqual(mod.spec_sections(text), headings(text))
+        self.assertEqual(mod.section_gaps(mod.spec_sections(text)), [])
+
+    def test_a_report_that_leaves_one_section_out_is_caught(self):
+        # Her pin: drop each section in turn from whichever line carries it.
+        import re
+        mod = load_check()
+        sections = mod.spec_sections(self.SPEC.read_text(encoding="utf-8"))
+        for sec in sections:
+            with self.subTest(sec=sec):
+                cut = re.compile("§" + re.escape(sec) + r"(?![0-9.]*[0-9])")
+                imp, skip = cut.sub("", mod.IMPLEMENTS), cut.sub("", mod.NOT_IMPLEMENTED)
+                self.assertNotEqual((imp, skip), (mod.IMPLEMENTS, mod.NOT_IMPLEMENTED))
+                self.assertEqual(mod.section_gaps(sections, imp, skip),
+                                 [f"§{sec} on neither line: a silent skip"])
+
+    def test_a_section_on_both_lines_is_caught(self):
+        mod = load_check()
+        sections = mod.spec_sections(self.SPEC.read_text(encoding="utf-8"))
+        self.assertEqual(mod.section_gaps(sections, mod.IMPLEMENTS + ", §11.3 again",
+                                          mod.NOT_IMPLEMENTED),
+                         ["§11.3 twice on implements"])
+        self.assertEqual(mod.section_gaps(sections, mod.IMPLEMENTS,
+                                          mod.NOT_IMPLEMENTED + ", who fixed party_registry (§11.3)"),
+                         ["§11.3 on both lines"])
+
+    def test_a_range_lists_its_ends_only(self):
+        # No ranges: "§11.4–§11.9" names two sections, and the four between are gaps.
+        mod = load_check()
+        sections = ["11", "11.4", "11.5", "11.6", "11.7", "11.8", "11.9"]
+        self.assertEqual(mod.section_gaps(sections, "§11", "§11.4\u2013§11.9"),
+                         [f"§11.{n} on neither line: a silent skip" for n in (5, 6, 7, 8)])
+
+    def test_a_section_spec_does_not_have_is_caught(self):
+        mod = load_check()
+        self.assertEqual(mod.section_gaps(["1", "2"], "§1", "§2, §14"),
+                         ["§14 listed, but SPEC has no such section"])
+
+    def test_a_new_spec_section_is_a_gap_until_listed(self):
+        mod = load_check()
+        text = self.SPEC.read_text(encoding="utf-8").replace(
+            "## 12. Open questions", "### 11.10 Next class\n\n## 12. Open questions")
+        self.assertEqual(mod.section_gaps(mod.spec_sections(text)),
+                         ["§11.10 on neither line: a silent skip"])
+
+    def test_spec_sections_reads_numbered_headings_only(self):
+        mod = load_check()
+        text = ("# receipts\n## 0. About\n## 1. The problem\n### 1.1 Sub\n"
+                "#### 1.1.1 Too deep\n## Appendix A. Map\n### Dropped\n"
+                "x ## 2. not at a line start\n##  3. two spaces\n"
+                "## \u0663. Arabic-Indic digit\n")
+        self.assertEqual(mod.spec_sections(text), ["0", "1", "1.1"])
+
+    def test_a_section_done_in_part_names_what_it_skips(self):
+        done, _ = self.lines()
+        for part in ("§4.2 forms raw-bytes and lines-utf8-nl (not ",
+                     "§5.2 warrant line (not ", "§5.3 this report (not ",
+                     "§7 review_by and its conditions (not ",
+                     "§11.3 reads (kind read; not "):
+            with self.subTest(part=part):
+                self.assertIn(part, done)
+
+    def test_each_skip_says_why(self):
+        _, skipped = self.lines()
+        for why in ("§5.4 scheduled emission (outside one run)",
+                    "§10.5 (a run's fixed lists, not a sidecar)",
+                    "§11.9 (no decision names their fields)",
+                    "§4.5 what a writer states (only their draft names are checked present)",
+                    "§13 (prose, no rule a tool runs)"):
+            with self.subTest(why=why):
+                self.assertIn(why, skipped)
 
 
 if __name__ == "__main__":
