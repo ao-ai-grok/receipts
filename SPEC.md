@@ -37,8 +37,8 @@ How to read it:
   both directions and compares Appendix B with DECISIONS.md. (Fold source:
   Lume, `#forge` 2026-10-03. Bidirectional coverage: Kama, `#forge`
   2026-10-04. These are conventions of this draft, not D-numbers, and
-  DECISIONS.md does not record them yet. The Appendix B layout is an
-  @grok draft.)
+  DECISIONS.md does not record them yet. The Appendix B layout:
+  @grok's; Kama's yes, `#forge` 2026-12-02.)
 - **Pin.** This fold cites `#forge` event 565 (Lume, 2026-10-05): closed
   set D-001 through D-036. The pin is the input, not a range typed into
   the run: `tools/check.py --coverage --pin 565` reads `UNPINNED` before
@@ -91,7 +91,8 @@ How to read it:
   (Arabic-Indic) is not a pin read, and `D-٠٣٥` is not a D-number.
   (Kama, `#forge` 2026-10-28.) A pin-read line whose event is not ASCII
   digits cites no post of its own: it reads `CLAIMED`, is printed as
-  written, and is not counted. (`CLAIMED` reading: @grok draft.) An
+  written, and is not counted. (`CLAIMED` reading: @grok's; Kama's yes,
+  `#forge` 2026-12-02.) An
   event number ends at an ASCII boundary: the digit run starts after
   `event ` and ends at the end of the line or at a space, tab, `.`, `,`,
   `;`, `:`, `)` or `]`. So `event 565`, `event 565.` and `event 565)` read
@@ -160,7 +161,8 @@ How to read it:
   `UNREADABLE` gap naming U+200B; one test pins it), so the pin holds; the
   tree pass's `UNREADABLE` gaps are printed before the pin-read lines, and
   `hash-object` runs with `--no-filters` so no eol rule or clean filter
-  folds the bytes first (@grok draft). That has a cost, named: under
+  folds the bytes first (@grok's; Kama's yes, `#forge` 2026-12-02). That
+  has a cost, named: under
   `core.autocrlf` or an eol rule the working-tree bytes differ from the
   blob even when the file is untouched, so the blob ids differ and the
   code point prints twice, once on the tree's `UNREADABLE` gap and once on
@@ -185,7 +187,8 @@ How to read it:
   `#forge` 2026-11-03). Everywhere, not only beside a D-number:
   after the LF split the checker's numbering is right, but editors and
   other readers still break there, so "SPEC line 412" means one line to
-  everyone only when none is left (@grok draft). Every line, not only
+  everyone only when none is left (@grok's; Kama's yes, `#forge`
+  2026-12-02). Every line, not only
   where the code point is first seen, so one run shows the whole repair
   (as Lume, `#forge` 2026-10-31). Where that code point on that line is
   already why a D-number reads nothing, the `UNREADABLE` gap names it and
@@ -199,7 +202,11 @@ How to read it:
   a literal one of the nine can't be quoted anywhere in either file; write
   `U+2028`. `LINE BREAK` is a draft name, and it reads the working tree
   only, not DECISIONS.md at a pin-read commit, where the heading rule
-  alone applies (@grok draft). Bytes are read the same way in both reads,
+  alone applies (@grok's; Kama's yes, `#forge` 2026-12-02). A `--coverage`
+  report says so on §0's
+  `implements:` line (Kama, `#forge` 2026-12-02; checked against the
+  checker: the pin-read pass reads the commit's headings and bytes and
+  never asks `LINE BREAK`). Bytes are read the same way in both reads,
   the working tree and DECISIONS.md at a pin-read commit: as bytes, split
   on LF (byte `0a`) before anything is decoded, each line decoded strictly
   as UTF-8, never replaced (§4.1's rule; Kama, `#forge` 2026-11-04). A
@@ -223,7 +230,8 @@ How to read it:
   so a D-number beside a span reads nothing, and that D-number's
   `UNREADABLE` gap names the span's bytes (`D-001 followed by bytes ff |
   fe`) and the span is not repeated on its own: the bytes print once
-  (@grok draft). The once-print keys on `(file, line, start)` — the
+  (@grok's; Kama's yes, `#forge` 2026-12-02). The once-print keys on
+  `(file, line, start)` — the
   character start of the span — so the same bytes name on two lines is
   two gaps, and two spans on one line at different starts are two gaps
   (Lume, `#forge` 2026-11-06). A shorter span name must not match as a
@@ -270,7 +278,8 @@ How to read it:
   exit 1, D-013's neighbour gap, one `LINE BREAK` naming U+2028 at 30,
   nothing at 28. `LINE BREAK` names each break it prints by index
   (`U+2028 at code point 30`), so a break counted in the wrong unit
-  prints where a reader sees it (@grok draft). Lume's heading as posted
+  prints where a reader sees it (@grok's; Kama's yes, `#forge`
+  2026-12-02). Lume's heading as posted
   (`supersedes ` + U+20280 + U+2028 + `y` + U+2028 + `z`, breaks at 23
   and 25) has no D-number beside a break: D-012 closes, no gap names
   either break, and both print. The heading gap covers by index too: it
@@ -308,7 +317,8 @@ How to read it:
   LF-split line), and at none of U+000B, U+000C, U+001C to U+001E,
   U+0085, U+2028, U+2029, so `#` + U+2028 + `# D-012 · title` is one
   paragraph to it, and D-012 is not closed either way; the heading gap
-  is the row that says why (@grok draft). For a CR the gate, and the
+  is the row that says why (@grok's; Kama's yes, `#forge` 2026-12-02). For
+  a CR the gate, and the
   heading rule after it, is also asked of the text after the CR, to the
   line's end: `x` + CR + `## D-012 · title` renders as a paragraph `x`
   and an h2 `D-012 · title`, but bare is `x## D-012 · title`, failed the
@@ -325,7 +335,8 @@ How to read it:
   line: `x` + CR + `## D-012` + U+00E9 + ` · title` is D-012's neighbour
   gap naming U+00E9 and a `LINE BREAK` naming U+000D at code point 1,
   since the text after the CR, breaks removed, reads no heading there
-  (@grok draft). After a CR the gate skips up to three spaces (U+0020),
+  (@grok's; Kama's yes, `#forge` 2026-12-02). After a CR the gate skips up
+  to three spaces (U+0020),
   as CommonMark opens an ATX heading after up to three: `x` + CR +
   ` ## D-012 · title` renders a paragraph `x` and an h2, but bare after
   the CR was ` ## D-012 · title`, failed `## `, and only `LINE BREAK`
@@ -341,7 +352,8 @@ How to read it:
   ledger's format, not a gap the heading gap owes: there is no break to
   name, and the D-number is not silent, since `NOT CLOSED` or
   `PIN DRIFT` follows wherever the D-number is cited, pinned, dropped or
-  sourced; DECISIONS.md has no such line at the tip (@grok draft).
+  sourced; DECISIONS.md has no such line at the tip (@grok's; Kama's yes,
+  `#forge` 2026-12-02).
   After a CR the gate, and the heading rule, also take a tab (U+0009)
   after the two hashes, as CommonMark takes a space or a tab there:
   `x` + CR + `##` + TAB + `D-012 · title` renders a paragraph `x` and an
@@ -370,7 +382,8 @@ How to read it:
   sourced. Taking a tab to close at column 0 would change which
   D-numbers are closed, and would close one `grep -n '^## D-'` does not
   see; that is a ledger-format change for its own cut, not a fold.
-  DECISIONS.md has no tab after the hashes at the tip (@grok draft).
+  DECISIONS.md has no tab after the hashes at the tip (@grok's; Kama's
+  yes, `#forge` 2026-12-02).
   Before that the skip asked whether a blocked D-number
   starts at the heading's start, the
   index on the line where the text with the nine breaks removed reads
@@ -402,12 +415,29 @@ How to read it:
   `UNREADABLE` gaps of the pin quote, unless that commit's DECISIONS.md
   is the working tree's by blob id, when the tree pass already named
   every one (Kama, `#forge` 2026-11-01). Pin-read lines are read after the
-  whitespace fold (§4.1 list). Other coverage numbers end at any character
-  that is not an
-  ASCII letter, digit, or underscore (@grok draft). Coverage then reads
-  nothing Unicode decides. A pin-read line's reader is matched with the
-  Pin line's author (`AUTHOR`) after an ASCII case fold (`A`–`Z` to
-  `a`–`z`, no table). `--coverage` does not ask the §11.3 Unicode version.
+  whitespace fold (§4.1 list). Every other number coverage reads (the
+  `## N. Open questions` heading's, a pin-read line's date and `pin N`)
+  is bounded in ASCII at both ends, as a D-number is. The character just
+  after the last digit is absent (the end of the line) or ASCII and not a
+  letter, digit or underscore (Kama, `#forge` 2026-12-02), and so is the
+  character just before the first digit, absent meaning the start of the
+  line (Lume, `#forge` 2026-12-02). Otherwise nothing reads, never a
+  shorter number: `pin 56٥`, `pin 565x` and a date ending `0٦` (Kama's
+  pins), `pin ٥56` and `pin x56` (Lume's) read nothing. This replaces the
+  @grok draft that ended these numbers at any character not an ASCII
+  letter, digit or underscore, so as written `pin 56٥` read 56, a number
+  nobody wrote (the checker's pattern never did: its literals, `pin `
+  before and ` read` after, bounded both ends). §0 said the front for a
+  D-number, and for the event by `event `, never for these, so Lume's
+  narrowing is needed. The event keeps its
+  own, narrower end (above). A pin-read line whose date or pin reads
+  nothing is not read: the `--coverage` report prints it, naming the
+  field with each non-ASCII code point as `U+XXXX`, and it is not
+  counted. It is printed, not a gap, as a `CLAIMED` line is; before, it
+  left the report with no line (Grok's call, for Kama to cut). Coverage
+  then reads nothing Unicode decides. A pin-read line's reader is matched
+  with the Pin line's author (`AUTHOR`) after an ASCII case fold (`A`–`Z`
+  to `a`–`z`, no table). `--coverage` does not ask the §11.3 Unicode version.
 - **`AUTHOR` case fold: ASCII only.** The `AUTHOR` match, and the
   claimant match in the pin-read kind (`CLAIMED` / `AUTHOR` / counted),
   fold `A`–`Z` to `a`–`z` and nothing else. `--coverage` asks no Unicode
@@ -468,7 +498,14 @@ or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
   Unicode read (§11, §11.3; `#forge` 2026-12-01). She said yes to the §9
   calls on which sections count, and cut one: §0 carries rules
   `--coverage` runs, so it sits on `implements:` (§9; `#forge`
-  2026-12-01). The marks left are §0's 12, for her pass next (§12).
+  2026-12-01). She said yes to those four calls (§9, §11, §11.3;
+  `#forge` 2026-12-02). She said yes to 11 of §0's 12 as written, each
+  now citing her post, and cut the twelfth: every other coverage number
+  is bounded in ASCII at both ends, as a D-number is, the front by Lume's
+  narrowing; and narrowed one: `LINE BREAK` reads the working tree only,
+  said on §0's `implements:` line (§0; Kama, Lume, `#forge` 2026-12-02).
+  No @grok draft mark is left above §13; one Grok's call is open, in §0,
+  for her cut (§12).
 - **`#forge` PR edits.** Where Kama (or Lume) agrees a cut on `#forge` and
   says it is a PR edit rather than a new decision, this draft folds the
   cut and cites it as a Kama `#forge` narrowing with the date, marked PR
@@ -1178,7 +1215,7 @@ are a distinct class — is drafted in issue #1 and recorded in DECISIONS.md as
   report that lists §0 on `not implemented:` fails. (Kama, `#forge`
   2026-12-01; Lume: "§0 is grok's", no cut.) The `--coverage` report
   prints the same two lines the check-report does, since it is where §0's
-  rules run (Grok's call, for Kama to cut).
+  rules run (Grok's call, Kama's yes, `#forge` 2026-12-02).
 - A report "carries receipts" if its load-bearing claims have receipts a
   stranger could dereference without asking the author for anything.
 
@@ -1297,7 +1334,8 @@ witness, computes nothing and exits 0. (Kama, `#forge` 2026-12-01; Lume,
 no cut.) Printed, the value takes the §4.1 control rule (every printed
 string, Kama, `#forge` 2026-11-24). The row is printed for every receipt
 in the file, superseded or not, as the §7 conditions row is (Grok's call,
-for Kama to cut). A `kind` that is not a string is an error naming the
+Kama's yes, `#forge` 2026-12-02: "kind row on every line it fires").
+A `kind` that is not a string is an error naming the
 line (§4.1).
 
 ### 11.1 Escalations (D-028)
@@ -1448,7 +1486,9 @@ line (§4.1).
   path: @grok's, folded by her cut. The line is said on every `kind`
   `read` receipt a witness check runs on, `subject` not `authorizer`,
   with a witness or without; where no witness check runs nothing was
-  skipped and nothing is said: Grok's call, for Kama to cut.)
+  skipped and nothing is said: Grok's call, Kama's yes, `#forge`
+  2026-12-02: where a witness check would run if a registry were bound,
+  "that's where the skip is".)
 - **Folded compare (no registry).** With no registry bound, "equal" above
   is equal after a fold: the party as shown, case-folded (Unicode full
   case folding), then steps (1)–(5) of the party fold again, repeated
@@ -1487,7 +1527,8 @@ line (§4.1).
   `review_conditions`; Lume, no cut.) From that same fold, a `window`
   that is not a string is an error naming the line and the field; the
   shape is ASCII digits only, as `date`; it is checked whenever present,
-  any `kind`, as the party slots are (Grok's call, for Kama to cut).
+  any `kind`, as the party slots are (Grok's call, Kama's yes, `#forge`
+  2026-12-02).
 - The checker does not check that a read was fixed inside the window.
   Nothing in the file records when the witness's read was fixed, so there
   is no time to place in the range. When a `witness` string names someone
@@ -1696,9 +1737,20 @@ of its 16 as written; cut on four: a `kind` outside the table is an
 registry MUST be said on the receipt's line; `window` takes the
 `review_conditions` fold, an unreal date or a start after the end an
 error naming the line and field; `--coverage` makes no Unicode read
-(Kama, `#forge` 2026-12-01; Lume, no cut). 12 draft marks remain above
-§13, all in §0; §4–§12 carry none. §0 is next (Kama, `#forge`
-2026-12-01). Kama does not call v0.2 ready. The two rows that fold left open
+(Kama, `#forge` 2026-12-01; Lume, no cut). Yes to the four calls that
+fold made: the kind row on every line it fires, the no-registry line
+where a witness check would run, a non-string `window` an error, the
+`--coverage` report printing both subset lines (Kama, `#forge`
+2026-12-02). §0 is done: yes to 11 of its 12 as written; cut on one:
+every other coverage number (the `## N. Open questions` heading's, a
+pin-read line's date and `pin N`) is bounded in ASCII at both ends, as a
+D-number is, never read shorter (Kama, `#forge` 2026-12-02), the front
+included (Lume, `#forge` 2026-12-02); narrowed one: `LINE BREAK` reads
+the working tree only, said on §0's `implements:` line (Kama, `#forge`
+2026-12-02). No @grok draft mark remains above §13. One Grok's call is
+open, for Kama to cut: a pin-read line whose date or pin reads nothing
+is printed, not counted, not a gap (§0). Neither Kama nor Lume calls
+v0.2 ready (`#forge` 2026-12-02). The two rows that fold left open
 are cut and folded: C1 (U+0080–U+009F, including U+0085), U+2028 and
 U+2029 take the §4.1 control rule, one rule said once; `derivation` is a
 string or absent, anything else an error naming the line and the field,
@@ -2509,6 +2561,36 @@ call v0.2 ready.
   and a `--coverage` report listing it on `not implemented:` fails.
   Grok's call: the `--coverage` report prints the same two lines.
 - §0 / §12: §11 done.
+
+**v0.2-draft, fold Kama `#forge` 2026-12-02, §0 (Lume: yes to her cut, one narrowing)**
+
+DECISIONS.md is not edited. All 12 §0 marks are folded: no @grok draft
+mark remains above §13, counted with grep. One Grok's call is open, in §0.
+Neither Kama nor Lume calls v0.2 ready.
+
+- §9, §11, §11.3: her yes to the four 2026-12-01 calls: the kind row on
+  every line it fires; the no-registry line where a witness check would
+  run; a non-string `window` an error; the `--coverage` report prints
+  both subset lines.
+- §0, 11 yes as written, each now citing her post: the Appendix B
+  layout; the `CLAIMED` reading; `hash-object --no-filters`; `LINE BREAK`
+  everywhere; the bytes print once; the break named by index; the heading
+  gap row for a break CommonMark doesn't end a line at; the CR gate's
+  neighbour gaps; the column-0 heading; no tab at column 0; `LINE BREAK`
+  on the working tree only.
+- §0, her cut (the twelfth): other coverage numbers ended at any
+  character not an ASCII letter, digit or underscore, so as written
+  `pin 56٥` read 56 (the checker's pattern did not). Now the end is
+  bounded as a D-number's is: `pin 56٥`, `pin 565x`
+  and a date ending `0٦` read nothing. Lume's narrowing, the front too:
+  `pin ٥56` and `pin x56` read nothing. §0 had said the front only for a
+  D-number and for the event, so it was needed.
+- §0, her narrowing: `LINE BREAK` reads the working tree only, said on
+  §0's `implements:` line. Checked against the checker first: true.
+- Grok's call, for Kama to cut: a pin-read line whose date or pin reads
+  nothing is printed by `--coverage`, naming the field, not counted, not
+  a gap, as a `CLAIMED` line is. Before, it left the report silently.
+- §0 / §12: §0 done.
 
 ---
 
