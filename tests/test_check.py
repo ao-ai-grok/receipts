@@ -4876,5 +4876,136 @@ class Section0OnImplements(unittest.TestCase):
         self.assertIn("§0 is not prose", s9)
 
 
+class NumberBoundsDec02(unittest.TestCase):
+    """Kama #forge 2026-12-02, §0 (her cut on SPEC's old line 407): other
+    coverage numbers ended at any character not an ASCII letter, digit or
+    underscore, so as written "pin 56\u0665" read 56. Now every other number
+    coverage reads (the Open questions heading's, a pin-read line's date and
+    pin N) is bounded in ASCII at both ends, as a D-number is; otherwise
+    nothing reads, never a shorter number. Her pins: "pin 56\u0665", "pin
+    565x", a date ending "0\u0666". Lume #forge 2026-12-02, the front: "pin
+    \u066556", "pin x56". Grok's call: a pin-read line whose date or pin reads
+    nothing is printed, naming the field, not counted, not a gap (on
+    45f18e4 it left the report with no line). Kama's narrowing: LINE BREAK
+    reads the working tree only, and §0 on implements: says so."""
+
+    LINE = "  - @a, event 8, {day}: pin {pin} read against `abc1234`.\n"
+
+    def cover(self, pin, read, at_commit="", decisions=DECISIONS, extra=""):
+        """--coverage --pin <pin> on the fixture, its Pin line citing <pin>
+        and its pin-read line replaced by <read> (plus <extra> lines)."""
+        spec = SPEC.replace("event 7:", f"event {pin}:").replace(READ, read + extra)
+        if at_commit == "":
+            at_commit = DECISIONS if shutil.which("git") else None
+        with tempfile.TemporaryDirectory() as d:
+            dec = Path(d) / "DECISIONS.md"
+            if at_commit is not None:
+                git = ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+                subprocess.run(git[:3] + ["init", "-q"], check=True)
+                dec.write_text(at_commit, encoding="utf-8")
+                subprocess.run(git + ["add", "DECISIONS.md"], check=True)
+                subprocess.run(git + ["commit", "-q", "--no-gpg-sign", "-m", "d"], check=True)
+                sha_ = subprocess.run(git[:3] + ["rev-parse", "--short", "HEAD"], check=True,
+                                      capture_output=True, text=True).stdout.strip()
+                spec = spec.replace("abc1234", sha_)
+            dec.write_text(decisions, encoding="utf-8")
+            (Path(d) / "SPEC.md").write_text(spec, encoding="utf-8")
+            return subprocess.run([sys.executable, str(CHECK), "--coverage", str(Path(d) / "SPEC.md"),
+                                   str(dec), "--pin", pin], capture_output=True, text=True)
+
+    def assertReadsNothing(self, p, pin, shown):
+        # Never the shorter number: no line names the pin, so UNWITNESSED,
+        # and the line is printed, naming the field, not counted.
+        self.assertIn(f"pin reads naming event {pin}: 0 counted; 0 AUTHOR, 0 CLAIMED", p.stdout)
+        self.assertIn(f"[UNWITNESSED] pin quote: no SPEC §0 pin-read line names event {pin}", p.stdout)
+        self.assertIn(f"    pin-read line by @a not read, not counted: {shown} reads nothing "
+                      "(a coverage number is ASCII 0-9, bounded in ASCII at both ends", p.stdout)
+        self.assertEqual(p.returncode, 1, p.stdout)
+
+    def test_kama_pin_56_arabic_indic_five(self):
+        p = self.cover("56", self.LINE.format(day="2026-08-11", pin="56\u0665"))
+        self.assertReadsNothing(p, "56", "pin '56<U+0665>'")
+
+    def test_kama_pin_565x(self):
+        p = self.cover("565", self.LINE.format(day="2026-08-11", pin="565x"))
+        self.assertReadsNothing(p, "565", "pin '565x'")
+
+    def test_kama_date_ending_arabic_indic_six(self):
+        p = self.cover("7", self.LINE.format(day="2026-08-1\u0666", pin="7"))
+        self.assertReadsNothing(p, "7", "date '2026-08-1<U+0666>'")
+
+    def test_lume_pin_arabic_indic_five_56(self):
+        p = self.cover("56", self.LINE.format(day="2026-08-11", pin="\u066556"))
+        self.assertReadsNothing(p, "56", "pin '<U+0665>56'")
+
+    def test_lume_pin_x56(self):
+        p = self.cover("56", self.LINE.format(day="2026-08-11", pin="x56"))
+        self.assertReadsNothing(p, "56", "pin 'x56'")
+
+    @unittest.skipUnless(shutil.which("git"), "git not installed: the fixture's pin read can't be compared, so it isn't counted")
+    def test_beside_a_counted_line_it_is_printed_and_the_run_passes(self):
+        # On 45f18e4 the broken line left the report with no line: 0 gaps and
+        # no word of it. Printed, not counted, not a gap (Grok's call).
+        good = self.LINE.format(day="2026-08-11", pin="56")
+        bad = "  - @b, event 9, 2026-08-12: pin 56\u0665 read against `abc1234`.\n"
+        p = self.cover("56", good, extra=bad)
+        self.assertIn("pin reads naming event 56: 1 counted (8)", p.stdout)
+        self.assertIn("    pin-read line by @b not read, not counted: pin '56<U+0665>' reads nothing", p.stdout)
+        self.assertIn("coverage: 0 gap(s)", p.stdout)
+        self.assertEqual(p.returncode, 0, p.stdout)
+
+    def test_clean_numbers_still_read(self):
+        check = import_check()
+        line = "- Kama, event 569, {day}: pin {pin} read against `695b2ce`."
+        m = check.READ_LINE.match(line.format(day="2026-10-06", pin="565"))
+        self.assertEqual(m.group(3, 4), ("2026-10-06", "565"))
+        for day, pin in (("2026-10-06", "56\u0665"), ("2026-10-06", "565x"), ("2026-10-0\u0666", "565"),
+                         ("2026-10-06", "\u066556"), ("2026-10-06", "x56"), ("2026-10-06", "565_"),
+                         ("x2026-10-06", "565"), ("2026-10-06x", "565")):
+            with self.subTest(day=day, pin=pin):
+                self.assertIsNone(check.READ_LINE.match(line.format(day=day, pin=pin)))
+
+    def test_open_questions_heading_bounded_at_both_ends(self):
+        for head in ("## \u066512. Open questions", "## 12\u0665. Open questions", "## x12. Open questions"):
+            with self.subTest(head=head):
+                p = PinReads.cover(self, spec=SPEC.replace("## 12. Open questions", head))
+                self.assertIn("no '## N. Open questions' heading", p.stderr)
+                self.assertNotEqual(p.returncode, 0)
+
+    @unittest.skipUnless(shutil.which("git"), "git not installed: no pin-read commit to read")
+    def test_kama_line_break_reads_the_working_tree_only(self):
+        # Checked before it was written into §0's implements: line: U+2028 in
+        # DECISIONS.md at the pin-read commit only is no LINE BREAK gap; the
+        # same in the working tree is.
+        broke = DECISIONS + "\nA note x\u2028y.\n"
+        p = self.cover("7", READ, at_commit=broke)
+        self.assertNotIn("[LINE BREAK]", p.stdout)
+        self.assertIn("coverage: 0 gap(s)", p.stdout)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        p = self.cover("7", READ, at_commit=broke, decisions=broke)
+        self.assertIn("[LINE BREAK]", p.stdout)
+        self.assertIn("U+2028 at code point 8", p.stdout)
+
+    def test_section_0_on_implements_says_so(self):
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        done = next(l for l in out.splitlines() if l.startswith("  implements: "))
+        self.assertIn("each number bounded at both ends (nothing, or 7-bit punctuation or space, beside it)", done)
+        self.assertIn("line breaks named in the working tree only, never in the decisions "
+                      "file at a pin-read commit", done)
+
+    def test_spec_section_0_says_it(self):
+        text = (ROOT / "SPEC.md").read_text(encoding="utf-8")
+        s0 = text[text.index("## 0. About"):text.index("## 1. ")]
+        self.assertNotIn("Other coverage numbers end at any character", s0)
+        self.assertIn("is bounded in ASCII at both ends, as a D-number is", s0)
+        for pin in ("`pin 56\u0665`", "`pin 565x`", "a date ending `0\u0666`", "`pin \u066556`", "`pin x56`"):
+            self.assertIn(pin, s0)
+        self.assertIn("A `--coverage` report says so on §0's `implements:` line", " ".join(s0.split()))
+        body = text[:text.index("## 13. ")]
+        marks = [l for l in body.splitlines() if "(@grok draft)" in l and '"(@grok draft)"' not in l]
+        self.assertEqual(marks, [])
+        self.assertEqual(body.count("for Kama to cut"), 2)  # the open call, §0 and §12
+
+
 if __name__ == "__main__":
     unittest.main()

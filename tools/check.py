@@ -175,6 +175,16 @@
 # does not ask the Unicode version: the AUTHOR name compare folds ASCII only,
 # and a non-ASCII name is NOT COMPARED (SPEC §0; Kama #forge 2026-11-21).
 # It makes no Unicode read at all (SPEC §11.3; Kama #forge 2026-12-01).
+# Every other number coverage reads (the "## N. Open questions" heading's,
+# a pin-read line's date and pin N) is bounded in ASCII at both ends, as a
+# D-number is: after the last digit (Kama #forge 2026-12-02) and before the
+# first (Lume #forge 2026-12-02), absent or ASCII and not a letter, digit
+# or underscore; otherwise nothing reads, never a shorter number. A
+# pin-read line whose date or pin reads nothing is printed, naming the
+# field, and not counted (Grok's call, SPEC §0); before, it left the report
+# with no line. LINE BREAK reads the working tree only, never DECISIONS.md
+# at a pin-read commit, and §0 on implements: says so (Kama #forge
+# 2026-12-02).
 # The coverage report prints the implements: and not implemented: lines too
 # (Grok's call, SPEC §9): §0 carries rules --coverage runs, so §0 sits on
 # implements:, and a report that lists it on not implemented: fails (Kama
@@ -1128,6 +1138,12 @@ A = re.ASCII
 D_BEFORE = r"(?<![0-9A-Za-z_]|[^\x00-\x7f])"
 D_AFTER = r"(?![0-9A-Za-z_]|[^\x00-\x7f])"
 D_NUM = re.compile(D_BEFORE + r"D-[0-9]{3}" + D_AFTER, A)
+# Every other number coverage reads is bounded the same way, at both ends
+# (SPEC §0): after the last digit (Kama #forge 2026-12-02: "pin 56\u0665",
+# "pin 565x", a date ending "0\u0666") and before the first (Lume #forge
+# 2026-12-02: "pin \u066556", "pin x56"). Otherwise nothing reads, never a
+# shorter number. The event keeps its own, narrower end, EVENT_END below.
+NUM_BEFORE, NUM_AFTER = D_BEFORE, D_AFTER
 D_LOOSE = re.compile(r"D-[0-9]{3}", A)
 
 
@@ -1527,6 +1543,9 @@ def closed_decisions(text, unread=None):
     return closed
 
 
+OPEN_QUESTIONS = re.compile(r"## " + NUM_BEFORE + r"[0-9]+" + NUM_AFTER + r"\. Open questions", A)
+
+
 def spec_folds(text, unread=None):
     """(cited in §1–§11 with first line, dropped, Appendix B sources).
     Lines are read raw: no NFKC, no White_Space fold. unread, if given,
@@ -1535,7 +1554,7 @@ def spec_folds(text, unread=None):
     lines = lf_lines(text)  # not str.splitlines (Kama #forge 2026-11-03)
     try:
         start = next(i for i, l in enumerate(lines) if l.startswith("## 1. "))
-        end = next(i for i, l in enumerate(lines) if re.match(r"## [0-9]+\. Open questions", l, A))
+        end = next(i for i, l in enumerate(lines) if OPEN_QUESTIONS.match(l))
     except StopIteration:
         sys.exit("error: SPEC has no '## 1.' heading or no '## N. Open questions' heading")
     cited = {}
@@ -1604,16 +1623,23 @@ def spec_pin_unread(text):
 PIN_READS = re.compile(r"\*\*Pin reads\.\*\*(.*?)(?=\n- \*\*|\n\n|\Z)", re.S | A)
 # A pin-read line's event ends at its "," (an ASCII boundary): "event 5\u06665,"
 # and "event 565x," cite no post of their own, so the line reads CLAIMED.
-READ_LINE = re.compile(r"^- (.+?),(?: event ([0-9]+),)? ([0-9]{4}-[0-9]{2}-[0-9]{2}): "
-                       r"pin ([0-9]+) read against `([0-9a-f]{7,40})`(.*)$", re.S | A)
+# The date and the pin are bounded in ASCII at both ends, as every other
+# coverage number is (SPEC §0; Kama, Lume #forge 2026-12-02). The literals
+# around them bound them too; the lookarounds say so where a reader looks.
+DATE = NUM_BEFORE + r"[0-9]{4}-[0-9]{2}-[0-9]{2}" + NUM_AFTER
+PIN_N = NUM_BEFORE + r"[0-9]+" + NUM_AFTER
+READ_LINE = re.compile(r"^- (.+?),(?: event ([0-9]+),)? (" + DATE + r"): "
+                       r"pin (" + PIN_N + r") read against `([0-9a-f]{7,40})`(.*)$", re.S | A)
+# What a line that READ_LINE doesn't take was meant to say, to name the
+# field that reads nothing: the reader, the date slot, the pin slot.
+READ_SLOTS = re.compile(r"^- (.+?), (\S+): pin (\S+) read against ", re.S | A)
 PIN_AUTHOR = re.compile(r"\bevent [0-9]+ \(([^,()]+),", A)
 AUTHOR, CLAIMED, COUNTED = "AUTHOR", "CLAIMED", "counted"
 NOT_COMPARED = "NOT COMPARED"
 
 
-def spec_pin_reads(text):
-    """(who, event, date, pin, commit, rest) for each SPEC §0 pin-read line.
-    event is "" when the line cites no post of its own. A line may wrap."""
+def pin_read_items(text):
+    """Each SPEC §0 pin-read line, joined where it wraps, as written."""
     m = PIN_READS.search(text)
     if not m:
         return []
@@ -1623,7 +1649,43 @@ def spec_pin_reads(text):
             items.append(strip_ws(line))
         elif items and strip_ws(line):
             items[-1] += " " + strip_ws(line)
-    return [r.groups() for r in (READ_LINE.match(i) for i in items) if r]
+    return items
+
+
+def spec_pin_reads(text):
+    """(who, event, date, pin, commit, rest) for each SPEC §0 pin-read line.
+    event is "" when the line cites no post of its own. A line may wrap."""
+    return [r.groups() for r in (READ_LINE.match(i) for i in pin_read_items(text)) if r]
+
+
+def cp_shown(s):
+    """s with each character outside printable ASCII as <U+XXXX>, so a
+    non-ASCII digit or an invisible neighbour is seen, version-free."""
+    return "".join(c if " " <= c <= "~" else f"<U+{ord(c):04X}>" for c in s)
+
+
+def pin_reads_not_read(items):
+    """One line for each pin-read line READ_LINE does not take, naming the
+    field that reads nothing (SPEC §0; Grok's call): printed, not counted.
+    Before, such a line left the report with no line at all."""
+    out = []
+    for item in items:
+        if READ_LINE.match(item):
+            continue
+        slots = READ_SLOTS.match(item)
+        if not slots:
+            out.append(f"pin-read line not read, not counted: {cp_shown(item)!r} is not "
+                       "'- WHO, [event N,] YYYY-MM-DD: pin N read against `SHA`'")
+            continue
+        who, day, pin = slots.groups()
+        bad = [f"{name} {cp_shown(tok)!r} reads nothing"
+               for name, tok, shape in (("date", day, DATE), ("pin", pin, PIN_N))
+               if not re.fullmatch(shape, tok, A)]
+        why = "; ".join(bad) or "the line is not the pin-read shape"
+        out.append(f"pin-read line by {cp_shown(strip_ws(who).split(',')[0])} not read, not "
+                   f"counted: {why} (a coverage number is ASCII 0-9, bounded in ASCII at both "
+                   "ends, never read shorter: SPEC §0)")
+    return out
 
 
 def spec_pin_author(text):
@@ -1912,6 +1974,10 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
           " (the Pulse side is a reader's check)")
     for note in read_notes:
         print(f"    {note}")
+    # A pin-read line whose date or pin reads nothing is printed, not
+    # counted, not a gap, as a CLAIMED line is (Grok's call, SPEC §0).
+    for line in pin_reads_not_read(pin_read_items(spec_text)):
+        print(f"    {line}")
     events = sorted({pin, *(r[1] for r in reads if r[1])}, key=int)
     print(f"  NOT CHECKED: authorship of {', '.join(events)} (Pulse not readable)")
     gaps = subset_gaps + tree_unread + read_gaps + gaps
@@ -1944,6 +2010,8 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
 IMPLEMENTS = ("core: §4.1 with its errors (types, the control rule, exact ids), "
               "§5.1 machine verdicts, the disputed mark read and never computed, §6; "
               "also §0 for --coverage: fold sources both ways, the pin and its reads, "
+              "each number bounded at both ends (nothing, or 7-bit punctuation or space, beside it), line breaks named in the "
+              "working tree only, never in the decisions file at a pin-read commit, "
               "digits 0-9 only, the a-z author-name fold (not that a quote matches its "
               "Pulse post, a reader's check, nor the reading notes on citations, draft "
               "labels and process), "
