@@ -4915,10 +4915,11 @@ class NumberBoundsDec02(unittest.TestCase):
 
     def assertReadsNothing(self, p, pin, shown):
         # Never the shorter number: no line names the pin, so UNWITNESSED,
-        # and the line is printed, naming the field, not counted.
+        # and the line is printed, naming the field, not a pin read (Kama
+        # #forge 2026-12-03 cut "not counted": it is counted on unreadable: N).
         self.assertIn(f"pin reads naming event {pin}: 0 counted; 0 AUTHOR, 0 CLAIMED", p.stdout)
         self.assertIn(f"[UNWITNESSED] pin quote: no SPEC §0 pin-read line names event {pin}", p.stdout)
-        self.assertIn(f"    pin-read line by @a not read, not counted: {shown} reads nothing "
+        self.assertIn(f"    pin-read line by @a unreadable, not a pin read: {shown} reads nothing "
                       "(a coverage number is ASCII 0-9, bounded in ASCII at both ends", p.stdout)
         self.assertEqual(p.returncode, 1, p.stdout)
 
@@ -4950,7 +4951,7 @@ class NumberBoundsDec02(unittest.TestCase):
         bad = "  - @b, event 9, 2026-08-12: pin 56\u0665 read against `abc1234`.\n"
         p = self.cover("56", good, extra=bad)
         self.assertIn("pin reads naming event 56: 1 counted (8)", p.stdout)
-        self.assertIn("    pin-read line by @b not read, not counted: pin '56<U+0665>' reads nothing", p.stdout)
+        self.assertIn("    pin-read line by @b unreadable, not a pin read: pin '56<U+0665>' reads nothing", p.stdout)
         self.assertIn("coverage: 0 gap(s)", p.stdout)
         self.assertEqual(p.returncode, 0, p.stdout)
 
@@ -5004,7 +5005,153 @@ class NumberBoundsDec02(unittest.TestCase):
         body = text[:text.index("## 13. ")]
         marks = [l for l in body.splitlines() if "(@grok draft)" in l and '"(@grok draft)"' not in l]
         self.assertEqual(marks, [])
-        self.assertEqual(body.count("for Kama to cut"), 2)  # the open call, §0 and §12
+        # Her Dec 2 call was answered on 2026-12-03; the open one is Dec 3's.
+        self.assertEqual(body.count("for Kama to cut"), 0)
+
+
+class UnreadableCountDec03(unittest.TestCase):
+    """Kama #forge 2026-12-03, §0: yes to the line 407 fold (both ends bound)
+    and to LINE BREAK on implements:. Her yes to Grok's call on an
+    unreadable pin-read line: printed, not a gap. Her cut, "not counted":
+    it is counted on its own summary line, "unreadable: N", and under
+    --strict a nonzero N exits nonzero. Her pin: a SPEC whose only pin-read
+    line is "pin \u066556". Lume #forge 2026-12-03: the line prints on every
+    run, "unreadable: 0" included; her pin, a SPEC with no pin-read lines.
+    Grok's call: every run is every --coverage run that prints a report,
+    UNPINNED included (N is read before the pin is asked); N counts
+    pin-read lines only, never the UNREADABLE gaps. Checked first: a tip
+    whose every pin-read line is unreadable read UNWITNESSED, 1 gap, exit
+    1, on 9bd02c3, not 0 gaps; the 0-gap run is a bad line beside a
+    counted one."""
+
+    BAD = "  - @b, event 9, 2026-08-12: pin \u066556 read against `abc1234`.\n"
+
+    def cover(self, spec, *extra, at_commit=""):
+        """--coverage on spec and the fixture DECISIONS, with extra args
+        (--pin, --strict); DECISIONS committed so a clean read is counted."""
+        if at_commit == "":
+            at_commit = DECISIONS if shutil.which("git") else None
+        with tempfile.TemporaryDirectory() as d:
+            dec = Path(d) / "DECISIONS.md"
+            if at_commit is not None:
+                git = ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+                subprocess.run(git[:3] + ["init", "-q"], check=True)
+                dec.write_text(at_commit, encoding="utf-8")
+                subprocess.run(git + ["add", "DECISIONS.md"], check=True)
+                subprocess.run(git + ["commit", "-q", "--no-gpg-sign", "-m", "d"], check=True)
+                sha_ = subprocess.run(git[:3] + ["rev-parse", "--short", "HEAD"], check=True,
+                                      capture_output=True, text=True).stdout.strip()
+                spec = spec.replace("abc1234", sha_)
+            dec.write_text(DECISIONS, encoding="utf-8")
+            (Path(d) / "SPEC.md").write_text(spec, encoding="utf-8")
+            return subprocess.run([sys.executable, str(CHECK), "--coverage", str(Path(d) / "SPEC.md"),
+                                   str(dec), *extra], capture_output=True, text=True)
+
+    def summary(self, p):
+        return [l for l in p.stdout.splitlines() if l.startswith("unreadable: ")]
+
+    def test_kama_only_pin_read_line_is_pin_arabic_five_56(self):
+        spec = SPEC.replace("event 7:", "event 56:").replace(READ, self.BAD.replace("@b", "@a"))
+        for strict in ((), ("--strict",)):
+            with self.subTest(strict=strict):
+                p = self.cover(spec, "--pin", "56", *strict)
+                self.assertIn("    pin-read line by @a unreadable, not a pin read: pin '<U+0665>56' "
+                              "reads nothing", p.stdout)
+                self.assertEqual(self.summary(p), ["unreadable: 1 (pin-read lines that read nothing, "
+                                                   "SPEC §0; not gaps; nonzero exits 1 under --strict)"])
+                # Checked first: not 0 gaps. No pin-read line names 56.
+                self.assertIn("[UNWITNESSED] pin quote: no SPEC §0 pin-read line names event 56", p.stdout)
+                self.assertIn("coverage: 1 gap(s)", p.stdout)
+                self.assertEqual(p.returncode, 1, p.stdout)
+                self.assertEqual("error: unreadable: 1 pin-read line(s) under --strict" in p.stderr,
+                                 bool(strict), p.stderr)
+
+    @unittest.skipUnless(shutil.which("git"), "git not installed: the clean read isn't compared, so it isn't counted")
+    def test_beside_a_counted_line_strict_exits_nonzero(self):
+        # The run that read 0 gaps, exit 0 with no count on 9bd02c3.
+        spec = SPEC.replace(READ, READ + self.BAD.replace("\u066556", "7\u0665"))
+        p = self.cover(spec, "--pin", "7")
+        self.assertIn("pin reads naming event 7: 1 counted (8)", p.stdout)
+        self.assertTrue(self.summary(p) and self.summary(p)[0].startswith("unreadable: 1 "), p.stdout)
+        self.assertIn("coverage: 0 gap(s)", p.stdout)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        p = self.cover(spec, "--pin", "7", "--strict")
+        self.assertIn("coverage: 0 gap(s)", p.stdout)
+        self.assertIn("error: unreadable: 1 pin-read line(s) under --strict (SPEC §0)", p.stderr)
+        self.assertEqual(p.returncode, 1, p.stdout)
+
+    @unittest.skipUnless(shutil.which("git"), "git not installed: the clean read isn't compared, so it isn't counted")
+    def test_clean_run_prints_unreadable_0(self):
+        for strict in ((), ("--strict",)):
+            with self.subTest(strict=strict):
+                p = self.cover(SPEC, "--pin", "7", *strict)
+                self.assertTrue(self.summary(p) and self.summary(p)[0].startswith("unreadable: 0 "), p.stdout)
+                self.assertIn("coverage: 0 gap(s)", p.stdout)
+                self.assertNotIn("error: unreadable", p.stderr)
+                self.assertEqual(p.returncode, 0, p.stdout)
+
+    def test_lume_no_pin_read_lines_prints_unreadable_0(self):
+        # The list's one line removed: the step ran and read nothing bad.
+        p = self.cover(SPEC.replace(READ, ""), "--pin", "7", "--strict")
+        self.assertTrue(self.summary(p) and self.summary(p)[0].startswith("unreadable: 0 "), p.stdout)
+        self.assertIn("[UNWITNESSED] pin quote: no SPEC §0 pin-read line names event 7", p.stdout)
+        self.assertNotIn("error: unreadable", p.stderr)
+        # And no Pin reads list at all, nor any Pin line: UNPINNED, still 0.
+        bare = "\n".join(l for l in SPEC.replace(READ, "").splitlines(True)
+                         if "**Pin" not in l).replace("\n\n\n", "\n\n")
+        p = self.cover(bare, "--pin", "7")
+        self.assertIn("coverage: UNPINNED", p.stdout)
+        self.assertTrue(self.summary(p) and self.summary(p)[0].startswith("unreadable: 0 "), p.stdout)
+
+    def test_every_run_includes_unpinned(self):
+        # Grok's call: N is read before the pin is asked, so an UNPINNED run
+        # (no --pin; a pin that differs) prints the rows and the count too.
+        spec = SPEC.replace(READ, READ + self.BAD)
+        for extra in ((), ("--pin", "8")):
+            with self.subTest(extra=extra):
+                p = self.cover(spec, *extra)
+                self.assertIn("coverage: UNPINNED", p.stdout)
+                self.assertIn("    pin-read line by @b unreadable, not a pin read: pin '<U+0665>56'", p.stdout)
+                self.assertTrue(self.summary(p) and self.summary(p)[0].startswith("unreadable: 1 "), p.stdout)
+                lines = p.stdout.splitlines()
+                self.assertLess(lines.index(self.summary(p)[0]), lines.index("coverage: UNPINNED"))
+                self.assertEqual(p.returncode, 1)
+
+    def test_a_line_not_the_pin_read_shape_is_counted(self):
+        spec = SPEC.replace(READ, READ + "  - @c read it on Tuesday.\n")
+        p = self.cover(spec, "--pin", "7")
+        self.assertIn("    pin-read line unreadable, not a pin read: '- @c read it on Tuesday.'", p.stdout)
+        self.assertTrue(self.summary(p) and self.summary(p)[0].startswith("unreadable: 1 "), p.stdout)
+
+    def test_unreadable_gaps_are_not_counted_in_n(self):
+        # An UNREADABLE gap (a D-number's neighbour) is a gap, never in N.
+        spec = SPEC.replace("- D-001 — process only.", "- D-001\u00a0— process only.")
+        p = self.cover(spec, "--pin", "7")
+        self.assertIn("[UNREADABLE]", p.stdout)
+        self.assertTrue(self.summary(p) and self.summary(p)[0].startswith("unreadable: 0 "), p.stdout)
+        self.assertNotEqual(p.returncode, 0)
+
+    def test_section_0_on_implements_says_it(self):
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        done = next(l for l in out.splitlines() if l.startswith("  implements: "))
+        self.assertIn("pin-read lines that read nothing counted on their own summary line on "
+                      "every report, zero included, an exit under --strict", done)
+
+    def test_spec_section_0_says_it(self):
+        text = (ROOT / "SPEC.md").read_text(encoding="utf-8")
+        s0 = " ".join(text[text.index("## 0. About"):text.index("## 1. ")].split())
+        for want in ("Both ends bound, as folded (Kama's yes, `#forge` 2026-12-03)",
+                     "never asks `LINE BREAK`; Kama's yes, `#forge` 2026-12-03",
+                     "the report says `unreadable: N` on a summary line of its own",
+                     "`unreadable: 0` included", "a SPEC whose only pin-read line is `pin \u066556`",
+                     "a hand other than @grok's"):
+            self.assertIn(want, s0)
+        self.assertNotIn("and it is not counted. It is printed", s0)
+        body = text[:text.index("## 13. ")]
+        flat = " ".join(body.split())
+        self.assertIn("(Grok's call, for Kama and Lume to cut)", s0)  # the open call, §0
+        self.assertIn("One Grok's call is open, for Kama and Lume to cut: every run", flat)  # §12
+        self.assertIn("Neither Kama nor Lume calls v0.2 ready (`#forge` 2026-12-03)", " ".join(body.split()))
 
 
 if __name__ == "__main__":

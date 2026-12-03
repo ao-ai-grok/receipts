@@ -7,7 +7,7 @@
 # Usage:
 #   python3 check.py <report>.receipts.jsonl [--sample N] [--seed S] [--all]
 #                                            [--today YYYY-MM-DD] [--strict]
-#   python3 check.py --coverage SPEC.md DECISIONS.md --pin 565
+#   python3 check.py --coverage SPEC.md DECISIONS.md --pin 565 [--strict]
 #
 # Verdicts per receipt: OK | CHANGED | MISSING | UNREADABLE | UNFETCHED
 # (superseded receipts are resolved first; only the current set is sampled
@@ -181,10 +181,16 @@
 # first (Lume #forge 2026-12-02), absent or ASCII and not a letter, digit
 # or underscore; otherwise nothing reads, never a shorter number. A
 # pin-read line whose date or pin reads nothing is printed, naming the
-# field, and not counted (Grok's call, SPEC §0); before, it left the report
-# with no line. LINE BREAK reads the working tree only, never DECISIONS.md
-# at a pin-read commit, and §0 on implements: says so (Kama #forge
-# 2026-12-02).
+# field, and is not a gap (Grok's call, Kama's yes, #forge 2026-12-03);
+# before, it left the report with no line. It is counted on its own
+# summary line, "unreadable: N", and under --strict a nonzero N exits 1
+# (Kama #forge 2026-12-03). The line prints on every --coverage run that
+# prints a report, "unreadable: 0" included (Lume #forge 2026-12-03):
+# pinned or UNPINNED, since N is read from SPEC §0's Pin reads list before
+# the pin is asked, so 0 never means the lines went unread (Grok's call).
+# N counts pin-read lines only, never the UNREADABLE gaps. LINE BREAK
+# reads the working tree only, never DECISIONS.md at a pin-read commit,
+# and §0 on implements: says so (Kama #forge 2026-12-02).
 # The coverage report prints the implements: and not implemented: lines too
 # (Grok's call, SPEC §9): §0 carries rules --coverage runs, so §0 sits on
 # implements:, and a report that lists it on not implemented: fails (Kama
@@ -1666,15 +1672,17 @@ def cp_shown(s):
 
 def pin_reads_not_read(items):
     """One line for each pin-read line READ_LINE does not take, naming the
-    field that reads nothing (SPEC §0; Grok's call): printed, not counted.
-    Before, such a line left the report with no line at all."""
+    field that reads nothing (SPEC §0; Grok's call, Kama's yes, #forge
+    2026-12-03): printed, not a gap, not a pin read, and counted on the
+    "unreadable: N" summary line (Kama #forge 2026-12-03 cut "not
+    counted"). Before 2026-12-02 such a line left the report with no line."""
     out = []
     for item in items:
         if READ_LINE.match(item):
             continue
         slots = READ_SLOTS.match(item)
         if not slots:
-            out.append(f"pin-read line not read, not counted: {cp_shown(item)!r} is not "
+            out.append(f"pin-read line unreadable, not a pin read: {cp_shown(item)!r} is not "
                        "'- WHO, [event N,] YYYY-MM-DD: pin N read against `SHA`'")
             continue
         who, day, pin = slots.groups()
@@ -1682,8 +1690,8 @@ def pin_reads_not_read(items):
                for name, tok, shape in (("date", day, DATE), ("pin", pin, PIN_N))
                if not re.fullmatch(shape, tok, A)]
         why = "; ".join(bad) or "the line is not the pin-read shape"
-        out.append(f"pin-read line by {cp_shown(strip_ws(who).split(',')[0])} not read, not "
-                   f"counted: {why} (a coverage number is ASCII 0-9, bounded in ASCII at both "
+        out.append(f"pin-read line by {cp_shown(strip_ws(who).split(',')[0])} unreadable, not "
+                   f"a pin read: {why} (a coverage number is ASCII 0-9, bounded in ASCII at both "
                    "ends, never read shorter: SPEC §0)")
     return out
 
@@ -1926,7 +1934,18 @@ def coverage(spec: Path, decisions: Path, pinned=None):
     return closed, cited, dropped, gaps
 
 
-def coverage_main(spec: Path, decisions: Path, pin=None):
+def unreadable_line(n, strict):
+    """The "unreadable: N" summary line (Kama #forge 2026-12-03), printed on
+    every run that prints a report, 0 included (Lume #forge 2026-12-03).
+    Under --strict a nonzero N is an error, on stderr, and the run exits 1."""
+    print(f"unreadable: {n} (pin-read lines that read nothing, SPEC §0; not gaps; "
+          "nonzero exits 1 under --strict)")
+    if strict and n:
+        print(f"error: unreadable: {n} pin-read line(s) under --strict (SPEC §0)", file=sys.stderr)
+    return 1 if strict and n else 0
+
+
+def coverage_main(spec: Path, decisions: Path, pin=None, strict=False):
     for f in (spec, decisions):
         if not f.is_file():
             sys.exit(f"error: cannot read {f}")
@@ -1941,12 +1960,20 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
     subset_gaps = coverage_section_gaps()
     spec_text = lf_text(spec)  # one reader for both files (Kama #forge 2026-11-03)
     cited_pin = spec_pin(spec_text)
+    # Read before the pin is asked, so every report counts them, UNPINNED
+    # too: 0 never means the lines went unread (Grok's call; Lume #forge
+    # 2026-12-03: "a run that never reached the pin-read step and a run that
+    # read every line cleanly" must not print the same summary).
+    unread_rows = pin_reads_not_read(pin_read_items(spec_text))
     if pin is None or cited_pin is None or cited_pin[0] != pin:
         why = ("no --pin given" if pin is None else
                "SPEC §0 cites no pin" + "".join(f"; Pin line: {w}" for w in spec_pin_unread(
                    spec_text)) if cited_pin is None else
                f"SPEC §0 cites pin event {cited_pin[0]}, run pinned to event {pin}")
         print(f"\n  [UNPINNED] {why}; coverage not asked")
+        for line in unread_rows:
+            print(f"    {line}")
+        unreadable_line(len(unread_rows), strict)
         print("coverage: UNPINNED")
         sys.exit(1)
     later = sorted(set(closed_decisions(read_raw(decisions))) - cited_pin[1])
@@ -1974,9 +2001,10 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
           " (the Pulse side is a reader's check)")
     for note in read_notes:
         print(f"    {note}")
-    # A pin-read line whose date or pin reads nothing is printed, not
-    # counted, not a gap, as a CLAIMED line is (Grok's call, SPEC §0).
-    for line in pin_reads_not_read(pin_read_items(spec_text)):
+    # A pin-read line whose date or pin reads nothing is printed, not a gap,
+    # not a pin read (Grok's call, Kama's yes, #forge 2026-12-03), and
+    # counted on "unreadable: N" below.
+    for line in unread_rows:
         print(f"    {line}")
     events = sorted({pin, *(r[1] for r in reads if r[1])}, key=int)
     print(f"  NOT CHECKED: authorship of {', '.join(events)} (Pulse not readable)")
@@ -1986,10 +2014,14 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
     print(f"  cited in SPEC §1–§11: {len(folded)}; dropped: {len(dropped & set(closed))}\n")
     for tag, d, why in gaps:
         print(f"  [{tag}] {d}: {why}")
+    # Its own summary line (Kama #forge 2026-12-03): a run whose only bad
+    # line sits beside a counted one reads 0 gaps, so the count is said, and
+    # --strict fails on it.
+    strict_fail = unreadable_line(len(unread_rows), strict)
     print(f"coverage: {len(gaps)} gap(s)" + ("" if gaps else
           " — every closed D-number is cited or dropped, nothing cited is unclosed, "
           "every fold source matches"))
-    sys.exit(1 if gaps else 0)
+    sys.exit(1 if gaps or strict_fail else 0)
 
 
 # §9 (Kama #forge 2026-11-29): a tool that implements a subset MUST say
@@ -2010,6 +2042,8 @@ def coverage_main(spec: Path, decisions: Path, pin=None):
 IMPLEMENTS = ("core: §4.1 with its errors (types, the control rule, exact ids), "
               "§5.1 machine verdicts, the disputed mark read and never computed, §6; "
               "also §0 for --coverage: fold sources both ways, the pin and its reads, "
+              "pin-read lines that read nothing counted on their own summary line on "
+              "every report, zero included, an exit under --strict, "
               "each number bounded at both ends (nothing, or 7-bit punctuation or space, beside it), line breaks named in the "
               "working tree only, never in the decisions file at a pin-read commit, "
               "digits 0-9 only, the a-z author-name fold (not that a quote matches its "
@@ -2120,7 +2154,8 @@ def main():
     ap.add_argument("--today", type=date.fromisoformat, default=None,
                     help="date to check review_by against, YYYY-MM-DD (default: the UTC "
                          "date when the run starts; for tests and reruns)")
-    ap.add_argument("--strict", action="store_true", help="make v0.2 schema warnings errors")
+    ap.add_argument("--strict", action="store_true", help="make v0.2 schema warnings errors; "
+                    "with --coverage, a nonzero unreadable: count exits 1 (SPEC §0)")
     ap.add_argument("--pin", metavar="EVENT_ID",
                     help="#forge pin post id the fold must cite (SPEC §0 Pin); with --coverage")
     ap.add_argument("--coverage", nargs=2, type=Path, metavar=("SPEC", "DECISIONS"),
@@ -2130,7 +2165,7 @@ def main():
     if args.today_is_default:
         args.today = run_start_date()
     if args.coverage:
-        coverage_main(*args.coverage, pin=args.pin)
+        coverage_main(*args.coverage, pin=args.pin, strict=args.strict)
     if args.receipts_file is None:
         ap.error("a receipts file is required unless --coverage is given")
 
