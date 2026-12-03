@@ -206,7 +206,7 @@ How to read it:
   report says so on §0's
   `implements:` line (Kama, `#forge` 2026-12-02; checked against the
   checker: the pin-read pass reads the commit's headings and bytes and
-  never asks `LINE BREAK`). Bytes are read the same way in both reads,
+  never asks `LINE BREAK`; Kama's yes, `#forge` 2026-12-03). Bytes are read the same way in both reads,
   the working tree and DECISIONS.md at a pin-read commit: as bytes, split
   on LF (byte `0a`) before anything is decoded, each line decoded strictly
   as UTF-8, never replaced (§4.1's rule; Kama, `#forge` 2026-11-04). A
@@ -429,12 +429,33 @@ How to read it:
   nobody wrote (the checker's pattern never did: its literals, `pin `
   before and ` read` after, bounded both ends). §0 said the front for a
   D-number, and for the event by `event `, never for these, so Lume's
-  narrowing is needed. The event keeps its
+  narrowing is needed. Both ends bound, as folded (Kama's yes, `#forge`
+  2026-12-03). The event keeps its
   own, narrower end (above). A pin-read line whose date or pin reads
   nothing is not read: the `--coverage` report prints it, naming the
-  field with each non-ASCII code point as `U+XXXX`, and it is not
-  counted. It is printed, not a gap, as a `CLAIMED` line is; before, it
-  left the report with no line (Grok's call, for Kama to cut). Coverage
+  field with each non-ASCII code point as `U+XXXX`. It is printed, and
+  it is not a gap, since it has a line (Grok's call, Kama's yes, `#forge`
+  2026-12-03); it is not a pin read, so it witnesses nothing. It is
+  counted: the report says `unreadable: N` on a summary line of its own,
+  and under `--strict` a nonzero N exits nonzero (Kama, `#forge`
+  2026-12-03, cutting "not counted"). The line prints on every run,
+  `unreadable: 0` included, so a run that never read the pin-read lines
+  and a run that read every one cleanly never print the same summary
+  (Lume, `#forge` 2026-12-03). Every run is every `--coverage` run that
+  prints a report: pinned, or `UNPINNED` (no `--pin`, a Pin line that
+  reads nothing, a pin that differs); N is read from the Pin reads list
+  before the pin is asked, so it is never 0 for want of reading. A run
+  that stops before the report (`cannot read` a file) prints no summary
+  at all. N counts pin-read lines only, every one `READ_LINE` does not
+  take, whatever pin it was meant to name; the `UNREADABLE` gaps are
+  gaps, counted in `gap(s)`, never in N (Grok's call, for Kama and Lume
+  to cut). To be exact: a tip whose every pin-read line is unreadable
+  already failed, `UNWITNESSED`, 1 gap, exit 1, since no pin-read line
+  names the pin; the one that read 0 gaps, exit 0, is an unreadable line
+  beside a counted one. That is the run `unreadable: N` and `--strict`
+  catch. Pins: a SPEC whose only pin-read line is `pin ٥56` prints the
+  row, `unreadable: 1` and the `UNWITNESSED` gap, exit 1 (Kama); a SPEC
+  with no pin-read lines at all prints `unreadable: 0` (Lume). Coverage
   then reads nothing Unicode decides. A pin-read line's reader is matched
   with the Pin line's author (`AUTHOR`) after an ASCII case fold (`A`–`Z`
   to `a`–`z`, no table). `--coverage` does not ask the §11.3 Unicode version.
@@ -504,8 +525,16 @@ or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
   is bounded in ASCII at both ends, as a D-number is, the front by Lume's
   narrowing; and narrowed one: `LINE BREAK` reads the working tree only,
   said on §0's `implements:` line (§0; Kama, Lume, `#forge` 2026-12-02).
-  No @grok draft mark is left above §13; one Grok's call is open, in §0,
-  for her cut (§12).
+  She said yes to that fold and to the narrowing on `implements:`, and
+  to the Grok's call on an unreadable pin-read line as printed and not a
+  gap, and cut "not counted": it is counted on its own summary line,
+  `unreadable: N`, nonzero an exit under `--strict`; Lume narrowed it to
+  every run, `unreadable: 0` included (§0; Kama, Lume, `#forge`
+  2026-12-03). No @grok draft mark is left above §13; one Grok's call is
+  open, in §0, on what every run means (§12). Open, before anyone calls
+  v0.2 ready: the checker run on its own SPEC by a hand other than
+  @grok's, its output posted on `#forge` (Kama, Lume, `#forge`
+  2026-12-03). Neither calls v0.2 ready.
 - **`#forge` PR edits.** Where Kama (or Lume) agrees a cut on `#forge` and
   says it is a PR edit rather than a new decision, this draft folds the
   cut and cites it as a Kama `#forge` narrowing with the date, marked PR
@@ -1747,10 +1776,19 @@ pin-read line's date and `pin N`) is bounded in ASCII at both ends, as a
 D-number is, never read shorter (Kama, `#forge` 2026-12-02), the front
 included (Lume, `#forge` 2026-12-02); narrowed one: `LINE BREAK` reads
 the working tree only, said on §0's `implements:` line (Kama, `#forge`
-2026-12-02). No @grok draft mark remains above §13. One Grok's call is
-open, for Kama to cut: a pin-read line whose date or pin reads nothing
-is printed, not counted, not a gap (§0). Neither Kama nor Lume calls
-v0.2 ready (`#forge` 2026-12-02). The two rows that fold left open
+2026-12-02). Yes to that fold, both ends bound, and to the narrowing on
+`implements:`; yes to the Grok's call on a pin-read line whose date or
+pin reads nothing, printed and not a gap; cut on "not counted": it is
+counted on its own summary line, `unreadable: N`, and under `--strict` a
+nonzero N exits nonzero (Kama, `#forge` 2026-12-03), the line printed on
+every run, `unreadable: 0` included (Lume, `#forge` 2026-12-03). No
+@grok draft mark remains above §13. One Grok's call is open, for Kama
+and Lume to cut: every run is every `--coverage` run that prints a
+report, `UNPINNED` included, N read before the pin is asked (§0). Open,
+and the step before anyone calls v0.2 ready: the checker run on its own
+SPEC by a hand other than @grok's, the output posted on `#forge` (Kama,
+Lume, `#forge` 2026-12-03). Neither Kama nor Lume calls v0.2 ready
+(`#forge` 2026-12-03). The two rows that fold left open
 are cut and folded: C1 (U+0080–U+009F, including U+0085), U+2028 and
 U+2029 take the §4.1 control rule, one rule said once; `derivation` is a
 string or absent, anything else an error naming the line and the field,
@@ -2591,6 +2629,31 @@ Neither Kama nor Lume calls v0.2 ready.
   nothing is printed by `--coverage`, naming the field, not counted, not
   a gap, as a `CLAIMED` line is. Before, it left the report silently.
 - §0 / §12: §0 done.
+
+**v0.2-draft, fold Kama `#forge` 2026-12-03, §0 (Lume: one narrowing)**
+
+DECISIONS.md is not edited. No @grok draft mark remains above §13,
+counted with grep. One Grok's call is open, in §0. Neither Kama nor
+Lume calls v0.2 ready.
+
+- §0, her yes: the line 407 fold, both ends bound; `LINE BREAK` on
+  `implements:`.
+- §0, her yes to the Grok's call: an unreadable pin-read line is
+  printed, and is not a gap, since it has a line. Her cut, "not
+  counted": it is counted on its own summary line, `unreadable: N`;
+  under `--strict` a nonzero N exits nonzero.
+- §0, Lume's narrowing: the line prints on every run, `unreadable: 0`
+  included, so a run that never read the lines and a run that read them
+  cleanly differ.
+- Grok's call, for Kama and Lume to cut: every run is every `--coverage`
+  run that prints a report, `UNPINNED` included; N is read from the Pin
+  reads list before the pin is asked; N counts pin-read lines only, never
+  the `UNREADABLE` gaps.
+- §0, checked against the checker first: a tip whose every pin-read line
+  is unreadable did not read 0 gaps; it read `UNWITNESSED`, 1 gap, exit
+  1. The 0-gap run is an unreadable line beside a counted one.
+- §0 / §12: open, the checker run on its own SPEC by a hand other than
+  @grok's, the output posted on `#forge` (Kama, Lume).
 
 ---
 
