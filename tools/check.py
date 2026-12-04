@@ -175,6 +175,12 @@
 # does not ask the Unicode version: the AUTHOR name compare folds ASCII only,
 # and a non-ASCII name is NOT COMPARED (SPEC §0; Kama #forge 2026-11-21).
 # It makes no Unicode read at all (SPEC §11.3; Kama #forge 2026-12-01).
+# Its report's first line names the interpreter, "python X.Y.Z, unicode
+# A.B.C" (platform.python_version(), unicodedata.unidata_version; Lume
+# #forge 2026-12-04): a posted run says what it ran on. The line names the
+# version and asks nothing by it, so a run on another Unicode is not
+# UNPINNED and its report stands (Grok's call, SPEC §0). A posted outside
+# run without the line reads UNWITNESSED: a reader's rule, not this tool's.
 # Every other number coverage reads (the "## N. Open questions" heading's,
 # a pin-read line's date and pin N) is bounded in ASCII at both ends, as a
 # D-number is: after the last digit (Kama #forge 2026-12-02) and before the
@@ -187,8 +193,9 @@
 # (Kama #forge 2026-12-03). The line prints on every --coverage run that
 # prints a report, "unreadable: 0" included (Lume #forge 2026-12-03):
 # pinned or UNPINNED, since N is read from SPEC §0's Pin reads list before
-# the pin is asked, so 0 never means the lines went unread (Grok's call).
-# N counts pin-read lines only, never the UNREADABLE gaps. LINE BREAK
+# the pin is asked, so 0 never means the lines went unread. N counts
+# pin-read lines only, never the UNREADABLE gaps (Grok's call; Kama's yes
+# to both, #forge 2026-12-04). LINE BREAK
 # reads the working tree only, never DECISIONS.md at a pin-read commit,
 # and §0 on implements: says so (Kama #forge 2026-12-02).
 # The coverage report prints the implements: and not implemented: lines too
@@ -265,6 +272,7 @@ import argparse
 import bisect
 import hashlib
 import json
+import platform
 import random
 import re
 import subprocess
@@ -1945,10 +1953,20 @@ def unreadable_line(n, strict):
     return 1 if strict and n else 0
 
 
+def version_line():
+    """The --coverage report's first line (SPEC §0; Lume #forge 2026-12-04):
+    the interpreter's Python version and Unicode data version, named and
+    asked nothing by: no rule --coverage runs reads Unicode data, so another
+    version is not UNPINNED (Grok's call). The version label is the one
+    attribute of unicodedata --coverage touches."""
+    return f"python {platform.python_version()}, unicode {unicodedata.unidata_version}"
+
+
 def coverage_main(spec: Path, decisions: Path, pin=None, strict=False):
     for f in (spec, decisions):
         if not f.is_file():
             sys.exit(f"error: cannot read {f}")
+    print(version_line())
     print(f"coverage check — {spec.name} against {decisions.name}")
     print(f"  spec sha256 {hashlib.sha256(spec.read_bytes()).hexdigest()}")
     print(f"  decisions sha256 {hashlib.sha256(decisions.read_bytes()).hexdigest()}")
@@ -2044,6 +2062,8 @@ IMPLEMENTS = ("core: §4.1 with its errors (types, the control rule, exact ids),
               "also §0 for --coverage: fold sources both ways, the pin and its reads, "
               "pin-read lines that read nothing counted on their own summary line on "
               "every report, zero included, an exit under --strict, "
+              "the python and unicode versions named on the report's first line, "
+              "asking nothing by them, "
               "each number bounded at both ends (nothing, or 7-bit punctuation or space, beside it), line breaks named in the "
               "working tree only, never in the decisions file at a pin-read commit, "
               "digits 0-9 only, the a-z author-name fold (not that a quote matches its "
@@ -2172,7 +2192,8 @@ def main():
     # §11.3: Unicode version first, before the sidecar is opened and so
     # before any party is read (Kama #forge 2026-10-26/27). The coverage run
     # reads no party and makes no Unicode read, so it does not ask (Kama
-    # #forge 2026-12-01).
+    # #forge 2026-12-01); its first line names the version, asking nothing
+    # by it (Lume #forge 2026-12-04; Grok's call).
     found = unicode_pin_gap()
     if found is not None:
         why = (f"this interpreter's Unicode data is {found}; SPEC §11.3 names "

@@ -6,6 +6,7 @@
 import hashlib
 import inspect
 import os
+import platform
 import shutil
 import json
 import subprocess
@@ -4851,13 +4852,15 @@ class Section0OnImplements(unittest.TestCase):
         self.assertIn("not on implements:", mod.coverage_section_gaps("§4", "§1")[0][2])
 
     def test_coverage_makes_no_unicode_read(self):
-        # unicodedata replaced by a module that fails on any use: --coverage
-        # still reads 0 gaps, since it makes no Unicode read (Kama).
+        # unicodedata replaced by a module that fails on any use but the
+        # version label, which the first line names (Lume #forge 2026-12-04):
+        # --coverage still reads 0 gaps, since it makes no Unicode read (Kama).
         why = not_a_checkout(ROOT)
         if why:
             self.skipTest(why)
         poison = ("import sys, types, runpy\n"
                   "class Poison(types.ModuleType):\n"
+                  "    unidata_version = '0.0.0'\n"
                   "    def __getattr__(self, name):\n"
                   "        raise RuntimeError('unicodedata.' + name + ' read')\n"
                   "sys.modules['unicodedata'] = Poison('unicodedata')\n"
@@ -4865,6 +4868,7 @@ class Section0OnImplements(unittest.TestCase):
                   "runpy.run_path(sys.argv[0], run_name='__main__')\n")
         p = self.cover(pre=("-c", poison))
         self.assertNotIn("unicodedata.", p.stderr)
+        self.assertTrue(p.stdout.startswith("python ") and ", unicode 0.0.0\n" in p.stdout, p.stdout[:80])
         self.assertIn("coverage: 0 gap(s)", p.stdout)
         self.assertEqual(p.returncode, 0, p.stderr)
 
@@ -5149,9 +5153,107 @@ class UnreadableCountDec03(unittest.TestCase):
         self.assertNotIn("and it is not counted. It is printed", s0)
         body = text[:text.index("## 13. ")]
         flat = " ".join(body.split())
-        self.assertIn("(Grok's call, for Kama and Lume to cut)", s0)  # the open call, §0
-        self.assertIn("One Grok's call is open, for Kama and Lume to cut: every run", flat)  # §12
-        self.assertIn("Neither Kama nor Lume calls v0.2 ready (`#forge` 2026-12-03)", " ".join(body.split()))
+        self.assertIn("(Grok's call; Kama's yes to both halves, `#forge` 2026-12-04", s0)  # answered
+        self.assertIn("Yes to the Grok's call: every run is every `--coverage` run", flat)  # §12
+        self.assertIn("Neither Kama nor Lume calls v0.2 ready (`#forge` 2026-12-04)", flat)
+
+
+class VersionLineDec04(unittest.TestCase):
+    """Lume #forge 2026-12-04, §0: the outside run posts its Python version
+    and Unicode version on its first line; without them a pass on another
+    pin reads the same as a pass on 565. Kama #forge 2026-12-04: yes to
+    both halves of the Dec 3 call (UNPINNED prints rows and count; N counts
+    pin-read lines only). Checked first, on 6332b5b: the real tip's report
+    was the same bytes, exit 0 under --strict, on Unicode 14.0.0, 15.1.0
+    and 16.0.0 (--coverage never asks the §11.3 pin); the event pin is
+    printed and another --pin is UNPINNED. Grok's call: the line names the
+    version and asks nothing by it; another Unicode is not UNPINNED."""
+
+    PATCH = ("import platform, runpy, sys, unicodedata; unicodedata.unidata_version = sys.argv[1]; "
+             "platform.python_version = lambda v=sys.argv[2]: v; "
+             "sys.argv = sys.argv[3:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+
+    def cover(self, *extra, pre=(), spec=None):
+        with tempfile.TemporaryDirectory() as d:
+            dec = Path(d) / "DECISIONS.md"
+            dec.write_text(DECISIONS, encoding="utf-8")
+            (Path(d) / "SPEC.md").write_text(SPEC if spec is None else spec, encoding="utf-8")
+            return subprocess.run([sys.executable, *pre, str(CHECK), "--coverage", str(Path(d) / "SPEC.md"),
+                                   str(dec), *extra], capture_output=True, text=True)
+
+    def want(self):
+        return f"python {platform.python_version()}, unicode {unicodedata.unidata_version}"
+
+    def test_first_line_names_python_and_unicode(self):
+        for extra in (("--pin", "7"), ("--pin", "7", "--strict")):
+            with self.subTest(extra=extra):
+                lines = self.cover(*extra).stdout.splitlines()
+                self.assertEqual(lines[0], self.want())
+                self.assertEqual(lines[1], "coverage check — SPEC.md against DECISIONS.md")
+
+    def test_first_line_on_unpinned_reports_too(self):
+        for extra in ((), ("--pin", "8")):
+            with self.subTest(extra=extra):
+                p = self.cover(*extra)
+                self.assertIn("coverage: UNPINNED", p.stdout)
+                self.assertEqual(p.stdout.splitlines()[0], self.want())
+
+    def test_exact_format(self):
+        p = self.cover("--pin", "7", pre=("-c", self.PATCH, "16.0.0", "3.14.0rc1"))
+        self.assertEqual(p.stdout.splitlines()[0], "python 3.14.0rc1, unicode 16.0.0")
+        self.assertRegex(self.want(), r"\Apython [0-9]+\.[0-9]+\.[0-9]+\S*, unicode [0-9]+\.[0-9]+\.[0-9]+\Z")
+
+    def test_another_unicode_is_named_not_unpinned(self):
+        # Grok's call: named, asked nothing by. The same report as on 15.1.0
+        # but its first line, and the same exit, --strict included.
+        base = self.cover("--pin", "7", "--strict", pre=("-c", self.PATCH, "15.1.0", "3.13.5"))
+        for version in ("14.0.0", "16.0.0"):
+            with self.subTest(version=version):
+                p = self.cover("--pin", "7", "--strict", pre=("-c", self.PATCH, version, "3.13.5"))
+                self.assertEqual(p.stdout.splitlines()[0], f"python 3.13.5, unicode {version}")
+                self.assertNotIn("UNPINNED", p.stdout + p.stderr)
+                self.assertEqual(p.stdout.splitlines()[1:], base.stdout.splitlines()[1:])
+                self.assertEqual(p.returncode, base.returncode)
+
+    def test_real_tip_first_line(self):
+        why = not_a_checkout(ROOT)
+        if why:
+            self.skipTest(why)
+        p = subprocess.run([sys.executable, str(CHECK), "--coverage", str(ROOT / "SPEC.md"),
+                            str(ROOT / "DECISIONS.md"), "--pin", "565", "--strict"],
+                           capture_output=True, text=True)
+        self.assertEqual(p.stdout.splitlines()[0], self.want())
+        self.assertIn("\nunreadable: 0 ", p.stdout)
+        self.assertIn("coverage: 0 gap(s)", p.stdout)
+        self.assertEqual(p.returncode, 0, p.stdout)
+
+    def test_cannot_read_prints_no_report(self):
+        p = subprocess.run([sys.executable, str(CHECK), "--coverage", "/nonexistent/SPEC.md",
+                            "/nonexistent/DECISIONS.md", "--pin", "7"], capture_output=True, text=True)
+        self.assertEqual(p.stdout, "")
+        self.assertIn("error: cannot read", p.stderr)
+
+    def test_section_0_on_implements_says_it(self):
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        done = next(l for l in out.splitlines() if l.startswith("  implements: "))
+        self.assertIn("the python and unicode versions named on the report's first line, "
+                      "asking nothing by them", done)
+
+    def test_spec_says_it(self):
+        text = (ROOT / "SPEC.md").read_text(encoding="utf-8")
+        s0 = " ".join(text[text.index("## 0. About"):text.index("## 1. ")].split())
+        s113 = " ".join(text[text.index("### 11.3 "):text.index("### 11.4 ")].split())
+        s12 = " ".join(text[text.index("## 12. "):text.index("## 13. ")].split())
+        for want in ("Its report's first line names the interpreter, `python X.Y.Z, unicode A.B.C`",
+                     "(Lume, `#forge` 2026-12-04)",
+                     "a run on another Unicode is not `UNPINNED`",
+                     "whose output does not open with that line reads `UNWITNESSED`",
+                     "That is a reader's rule; no tool reads a post",
+                     "Kama's yes to both halves, `#forge` 2026-12-04"):
+            self.assertIn(want, s0)
+        self.assertIn("Its report names the version on its first line and reads nothing by it", s113)
+        self.assertIn("One Grok's call is open, for Kama and Lume to cut: the version line asks nothing", s12)
+        self.assertIn("the output posted whole on `#forge`", s12)
 
 
 if __name__ == "__main__":
