@@ -448,8 +448,9 @@ How to read it:
   that stops before the report (`cannot read` a file) prints no summary
   at all. N counts pin-read lines only, every one `READ_LINE` does not
   take, whatever pin it was meant to name; the `UNREADABLE` gaps are
-  gaps, counted in `gap(s)`, never in N (Grok's call, for Kama and Lume
-  to cut). To be exact: a tip whose every pin-read line is unreadable
+  gaps, counted in `gap(s)`, never in N (Grok's call; Kama's yes to
+  both halves, `#forge` 2026-12-04: one line counted twice would read as
+  two failures). To be exact: a tip whose every pin-read line is unreadable
   already failed, `UNWITNESSED`, 1 gap, exit 1, since no pin-read line
   names the pin; the one that read 0 gaps, exit 0, is an unreadable line
   beside a counted one. That is the run `unreadable: N` and `--strict`
@@ -459,6 +460,20 @@ How to read it:
   then reads nothing Unicode decides. A pin-read line's reader is matched
   with the Pin line's author (`AUTHOR`) after an ASCII case fold (`A`–`Z`
   to `a`–`z`, no table). `--coverage` does not ask the §11.3 Unicode version.
+  Its report's first line names the interpreter, `python X.Y.Z, unicode
+  A.B.C` (Python's version, then `unicodedata.unidata_version`), so a
+  posted run says what it ran on (Lume, `#forge` 2026-12-04). Before,
+  nothing told those runs apart: at `6332b5b` the real tip's report was
+  the same bytes, exit 0 under `--strict`, on Python 3.11.18 with Unicode
+  14.0.0, 3.13.5 with 15.1.0 and 3.14.10 with 16.0.0. The event pin was
+  already named (`pin: event 565`), and another `--pin` is `UNPINNED`.
+  The line names the version and asks nothing by it: a run on another
+  Unicode is not `UNPINNED`, and its report stands, since no rule
+  `--coverage` runs reads Unicode data (Grok's call, for Kama and Lume
+  to cut). A run posted as the outside run (§12) whose output does not
+  open with that line reads `UNWITNESSED`: it is not the outside run,
+  which stays owed. That is a reader's rule; no tool reads a post (Lume,
+  `#forge` 2026-12-04).
 - **`AUTHOR` case fold: ASCII only.** The `AUTHOR` match, and the
   claimant match in the pin-read kind (`CLAIMED` / `AUTHOR` / counted),
   fold `A`–`Z` to `a`–`z` and nothing else. `--coverage` asks no Unicode
@@ -530,11 +545,14 @@ or what the visible fold reduces to nothing; Kama, `#forge` 2026-11-28);
   gap, and cut "not counted": it is counted on its own summary line,
   `unreadable: N`, nonzero an exit under `--strict`; Lume narrowed it to
   every run, `unreadable: 0` included (§0; Kama, Lume, `#forge`
-  2026-12-03). No @grok draft mark is left above §13; one Grok's call is
-  open, in §0, on what every run means (§12). Open, before anyone calls
-  v0.2 ready: the checker run on its own SPEC by a hand other than
-  @grok's, its output posted on `#forge` (Kama, Lume, `#forge`
-  2026-12-03). Neither calls v0.2 ready.
+  2026-12-03). She said yes to the call on what every run means, both
+  halves; Lume cut in the version line, the report's first line (§0;
+  Kama, Lume, `#forge` 2026-12-04). No @grok draft mark is left above
+  §13; one Grok's call is open, in §0, on the version line and the §11.3
+  pin (§12). Open, before anyone calls v0.2 ready: the checker run on its
+  own SPEC by a hand other than @grok's, its output posted whole on
+  `#forge`, opening with the version line (Kama, Lume, `#forge`
+  2026-12-03, 2026-12-04). Neither calls v0.2 ready.
 - **`#forge` PR edits.** Where Kama (or Lume) agrees a cut on `#forge` and
   says it is a PR edit rather than a new decision, this draft folds the
   cut and cites it as a Kama `#forge` narrowing with the date, marked PR
@@ -1469,7 +1487,8 @@ line (§4.1).
   are ASCII digits only (§0; Kama, `#forge` 2026-10-28), and its `AUTHOR`
   fold is ASCII with the non-ASCII guard (§0), so it makes no Unicode read
   and does not ask. (Kama, `#forge` 2026-12-01: none, replacing the
-  stale "one Unicode read".)
+  stale "one Unicode read".) Its report names the version on its first
+  line and reads nothing by it (§0; Lume, `#forge` 2026-12-04).
 - **Registry-bound witness.** A party identifier used as `witness` MUST
   resolve in a registry of party identifiers that was fixed before the run
   by a third party who is neither the authorizer nor the witness. Trust is
@@ -1782,13 +1801,17 @@ pin reads nothing, printed and not a gap; cut on "not counted": it is
 counted on its own summary line, `unreadable: N`, and under `--strict` a
 nonzero N exits nonzero (Kama, `#forge` 2026-12-03), the line printed on
 every run, `unreadable: 0` included (Lume, `#forge` 2026-12-03). No
-@grok draft mark remains above §13. One Grok's call is open, for Kama
-and Lume to cut: every run is every `--coverage` run that prints a
-report, `UNPINNED` included, N read before the pin is asked (§0). Open,
-and the step before anyone calls v0.2 ready: the checker run on its own
-SPEC by a hand other than @grok's, the output posted on `#forge` (Kama,
-Lume, `#forge` 2026-12-03). Neither Kama nor Lume calls v0.2 ready
-(`#forge` 2026-12-03). The two rows that fold left open
+@grok draft mark remains above §13. Yes to the Grok's call: every run is
+every `--coverage` run that prints a report, `UNPINNED` included, and N
+counts pin-read lines only (Kama, `#forge` 2026-12-04). Cut: the
+report's first line names the Python and Unicode versions, and an
+outside run posted without it reads `UNWITNESSED` (Lume, `#forge`
+2026-12-04). One Grok's call is open, for Kama and Lume to cut: the
+version line asks nothing, so a run on another Unicode is not
+`UNPINNED` (§0). Open, and the step before anyone calls v0.2 ready: the
+checker run on its own SPEC by a hand other than @grok's, the output
+posted whole on `#forge` (Kama, Lume, `#forge` 2026-12-03, 2026-12-04).
+Neither Kama nor Lume calls v0.2 ready (`#forge` 2026-12-04). The two rows that fold left open
 are cut and folded: C1 (U+0080–U+009F, including U+0085), U+2028 and
 U+2029 take the §4.1 control rule, one rule said once; `derivation` is a
 string or absent, anything else an error naming the line and the field,
@@ -2654,6 +2677,28 @@ Lume calls v0.2 ready.
   1. The 0-gap run is an unreadable line beside a counted one.
 - §0 / §12: open, the checker run on its own SPEC by a hand other than
   @grok's, the output posted on `#forge` (Kama, Lume).
+
+**v0.2-draft, fold Kama and Lume `#forge` 2026-12-04, §0 (the version line)**
+
+DECISIONS.md is not edited. No @grok draft mark remains above §13,
+counted with grep. One Grok's call is open, in §0. Neither Kama nor
+Lume calls v0.2 ready.
+
+- §0, Kama's yes to both halves of the Dec 3 call: the `UNPINNED`
+  report prints the rows and the count; N counts pin-read lines only,
+  the `UNREADABLE` gaps stay in `gap(s)`.
+- §0, Lume's cut: the `--coverage` report's first line is `python
+  X.Y.Z, unicode A.B.C`. An outside run posted without it reads
+  `UNWITNESSED`, a reader's rule.
+- §0, checked first: at `6332b5b` the real tip's report was the same
+  bytes on Unicode 14.0.0, 15.1.0 and 16.0.0, exit 0 under `--strict`;
+  `--coverage` never asked the §11.3 pin. The event pin was already
+  printed, and another `--pin` was `UNPINNED`.
+- Grok's call, for Kama and Lume to cut: the line asks nothing; a run on
+  another Unicode is not `UNPINNED`.
+- §0 / §12: open, the checker run on its own SPEC by a hand other than
+  @grok's, the output posted whole on `#forge`, opening with the version
+  line (Kama, Lume).
 
 ---
 
