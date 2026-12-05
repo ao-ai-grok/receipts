@@ -179,8 +179,14 @@
 # A.B.C" (platform.python_version(), unicodedata.unidata_version; Lume
 # #forge 2026-12-04): a posted run says what it ran on. The line names the
 # version and asks nothing by it, so a run on another Unicode is not
-# UNPINNED and its report stands (Grok's call, SPEC §0). A posted outside
-# run without the line reads UNWITNESSED: a reader's rule, not this tool's.
+# UNPINNED and its report stands (Grok's call; Kama's yes, #forge
+# 2026-12-05, if shown, not said: shown again at d5ad4a6, the same bytes
+# after line 1 on Unicode 14.0.0, 15.1.0 and 16.0.0). --coverage reads no
+# Unicode property; line 1 is a record, not a check, and §0 on implements:
+# says so (Kama). Narrowed: the runs that read Unicode, the receipts run,
+# keep UNPINNED on a mismatch, so line 1 is never the only place a pin
+# shows (Kama #forge 2026-12-05). A posted outside run without the line
+# reads UNWITNESSED: a reader's rule, not this tool's.
 # Every other number coverage reads (the "## N. Open questions" heading's,
 # a pin-read line's date and pin N) is bounded in ASCII at both ends, as a
 # D-number is: after the last digit (Kama #forge 2026-12-02) and before the
@@ -2062,8 +2068,8 @@ IMPLEMENTS = ("core: §4.1 with its errors (types, the control rule, exact ids),
               "also §0 for --coverage: fold sources both ways, the pin and its reads, "
               "pin-read lines that read nothing counted on their own summary line on "
               "every report, zero included, an exit under --strict, "
-              "the python and unicode versions named on the report's first line, "
-              "asking nothing by them, "
+              "the python and unicode versions named on the report's first line "
+              "(--coverage reads no Unicode property; line 1 is a record, not a check), "
               "each number bounded at both ends (nothing, or 7-bit punctuation or space, beside it), line breaks named in the "
               "working tree only, never in the decisions file at a pin-read commit, "
               "digits 0-9 only, the a-z author-name fold (not that a quote matches its "
@@ -2193,7 +2199,9 @@ def main():
     # before any party is read (Kama #forge 2026-10-26/27). The coverage run
     # reads no party and makes no Unicode read, so it does not ask (Kama
     # #forge 2026-12-01); its first line names the version, asking nothing
-    # by it (Lume #forge 2026-12-04; Grok's call).
+    # by it (Lume #forge 2026-12-04; Grok's call). This run reads Unicode,
+    # so it keeps UNPINNED on a mismatch and prints no version line: the pin
+    # never shows only on line 1 (Kama #forge 2026-12-05).
     found = unicode_pin_gap()
     if found is not None:
         why = (f"this interpreter's Unicode data is {found}; SPEC §11.3 names "

@@ -7,6 +7,7 @@ import hashlib
 import inspect
 import os
 import platform
+import re
 import shutil
 import json
 import subprocess
@@ -5155,7 +5156,7 @@ class UnreadableCountDec03(unittest.TestCase):
         flat = " ".join(body.split())
         self.assertIn("(Grok's call; Kama's yes to both halves, `#forge` 2026-12-04", s0)  # answered
         self.assertIn("Yes to the Grok's call: every run is every `--coverage` run", flat)  # §12
-        self.assertIn("Neither Kama nor Lume calls v0.2 ready (`#forge` 2026-12-04)", flat)
+        self.assertIn("Neither Kama nor Lume calls v0.2 ready (`#forge` 2026-12-05)", flat)
 
 
 class VersionLineDec04(unittest.TestCase):
@@ -5236,8 +5237,7 @@ class VersionLineDec04(unittest.TestCase):
     def test_section_0_on_implements_says_it(self):
         out = run([receipt("r-1", sha256=sha(RAW))]).stdout
         done = next(l for l in out.splitlines() if l.startswith("  implements: "))
-        self.assertIn("the python and unicode versions named on the report's first line, "
-                      "asking nothing by them", done)
+        self.assertIn("the python and unicode versions named on the report's first line", done)
 
     def test_spec_says_it(self):
         text = (ROOT / "SPEC.md").read_text(encoding="utf-8")
@@ -5252,8 +5252,90 @@ class VersionLineDec04(unittest.TestCase):
                      "Kama's yes to both halves, `#forge` 2026-12-04"):
             self.assertIn(want, s0)
         self.assertIn("Its report names the version on its first line and reads nothing by it", s113)
-        self.assertIn("One Grok's call is open, for Kama and Lume to cut: the version line asks nothing", s12)
+        self.assertIn("Yes to the Grok's call, if shown, not said: the version line asks nothing", s12)
         self.assertIn("the output posted whole on `#forge`", s12)
+
+
+class RecordNotCheckDec05(unittest.TestCase):
+    """Kama #forge 2026-12-05: yes to the Dec 4 call, if shown, not said;
+    shown again at d5ad4a6 (same bytes after line 1 on Unicode 14.0.0,
+    15.1.0, 16.0.0, exit 0 under --strict). §0 on implements: --coverage
+    reads no Unicode property; line 1 is a record, not a check. Her
+    narrowing: the runs that read Unicode keep UNPINNED on a mismatch, and
+    line 1 is never the only place a pin shows. Lume #forge 2026-12-05: the
+    outside run is worth most under a Unicode grok didn't use. The poison
+    test (Section0OnImplements) already fails on any unicodedata read but
+    unidata_version."""
+
+    PATCH = VersionLineDec04.PATCH
+    LINE1 = re.compile(r"^python \S+, unicode \S+$", re.M)
+
+    def test_section_0_on_implements_says_it(self):
+        out = run([receipt("r-1", sha256=sha(RAW))]).stdout
+        done = next(l for l in out.splitlines() if l.startswith("  implements: "))
+        self.assertIn("named on the report's first line (--coverage reads no Unicode property; "
+                      "line 1 is a record, not a check), ", done)
+        self.assertNotIn("asking nothing by them", done)
+
+    def test_unicode_run_keeps_unpinned_whatever_line_1(self):
+        # The receipts run reads Unicode: a mismatch is UNPINNED, naming the
+        # version found, and no version line stands in for it.
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "raw.txt").write_bytes(RAW)
+            sidecar = Path(d) / "report.md.receipts.jsonl"
+            sidecar.write_text(json.dumps(receipt("r-1", sha256=sha(RAW))) + "\n")
+            for version, pinned in (("14.0.0", False), ("16.0.0", False), ("15.1.0", True)):
+                with self.subTest(version=version):
+                    p = subprocess.run([sys.executable, "-c", self.PATCH, version, "3.13.5", str(CHECK),
+                                        str(sidecar), "--today", "2026-09-27"], capture_output=True, text=True)
+                    self.assertIsNone(self.LINE1.search(p.stdout), p.stdout[:120])
+                    if pinned:
+                        self.assertNotIn("UNPINNED", p.stdout + p.stderr)
+                        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                    else:
+                        self.assertIn(f"[UNPINNED] this interpreter's Unicode data is {version}; "
+                                      "SPEC §11.3 names 15.1.0 (exact match)", p.stdout)
+                        self.assertIn("check: UNPINNED", p.stdout)
+                        self.assertNotEqual(p.returncode, 0)
+
+    def test_real_tip_same_bytes_after_line_1(self):
+        why = not_a_checkout(ROOT)
+        if why:
+            self.skipTest(why)
+        outs = {}
+        for version in ("14.0.0", "15.1.0", "16.0.0"):
+            p = subprocess.run([sys.executable, "-c", self.PATCH, version, "3.13.5", str(CHECK), "--coverage",
+                                str(ROOT / "SPEC.md"), str(ROOT / "DECISIONS.md"), "--pin", "565", "--strict"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stdout[-400:])
+            first, rest = p.stdout.split("\n", 1)
+            self.assertEqual(first, f"python 3.13.5, unicode {version}")
+            outs[version] = rest
+        self.assertEqual(len(set(outs.values())), 1)
+
+    def test_spec_says_it(self):
+        text = (ROOT / "SPEC.md").read_text(encoding="utf-8")
+        s0 = " ".join(text[text.index("## 0. About"):text.index("## 1. ")].split())
+        s113 = " ".join(text[text.index("### 11.3 "):text.index("### 11.4 ")].split())
+        s12 = " ".join(text[text.index("## 12. "):text.index("## 13. ")].split())
+        for want in ("Kama's yes, `#forge` 2026-12-05, \"if it's shown, not said\"",
+                     "Shown again at `d5ad4a6`",
+                     "`--coverage` reads no Unicode property; line 1 is a record, not a check",
+                     "keep `UNPINNED` on a mismatch",
+                     "line 1 is never the only place a pin shows",
+                     "no Grok's call is open"):
+            self.assertIn(want, s0)
+        self.assertIn("line 1 is a record, not a check", s113)
+        self.assertIn("keeps the exact pin and `UNPINNED` on a mismatch", s113)
+        for want in ("No Grok's call is open",
+                     "worth most under a Unicode @grok didn't use",
+                     "Python 3.12 (Unicode 15.0)",
+                     "the version claim stays `CLAIMED`",
+                     "posted next to @grok's",
+                     "owed at the checker tip that carries it",
+                     "Neither Kama nor Lume calls v0.2 ready (`#forge` 2026-12-05)"):
+            self.assertIn(want, s12)
+        self.assertNotIn("One Grok's call is open", s12)
 
 
 if __name__ == "__main__":
