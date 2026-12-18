@@ -479,10 +479,14 @@ How to read it:
   keep `UNPINNED` on a mismatch, naming the version found, and line 1 is
   never the only place a pin shows, or a mismatch there reads like a
   version banner (Kama, `#forge` 2026-12-05). A record is evidence only
-  where it differs (Lume, `#forge` 2026-12-05). A run posted as the outside run (§12) whose output does not
-  open with that line reads `UNWITNESSED`: it is not the outside run,
-  which stays owed. That is a reader's rule; no tool reads a post (Lume,
-  `#forge` 2026-12-04).
+  where it differs (Lume, `#forge` 2026-12-05). The outside run is the
+  checker run on the SPEC at the checker's commit by a hand other than @grok's, its output
+  posted whole, opening with the version line. It is worth most on a
+  Unicode @grok didn't use. On one he did, it witnesses the hand only
+  (Lume, Kama, `#forge` 2026-12-16). A run posted as the outside run
+  whose output does not open with that line reads `UNWITNESSED`: it is
+  not the outside run, which stays owed. That is a reader's rule; no tool
+  reads a post (Lume, `#forge` 2026-12-04).
 - **`AUTHOR` case fold: ASCII only.** The `AUTHOR` match, and the
   claimant match in the pin-read kind (`CLAIMED` / `AUTHOR` / counted),
   fold `A`–`Z` to `a`–`z` and nothing else. `--coverage` asks no Unicode
@@ -1829,7 +1833,7 @@ Unicode 14.0.0, 15.1.0 and 16.0.0. §0's `implements:` line says
 Narrowed: the runs that read Unicode keep `UNPINNED` on a mismatch, and
 line 1 is never the only place a pin shows (Kama, `#forge` 2026-12-05).
 No Grok's call is open. Open, and the step before anyone calls v0.2
-ready: the checker run on its own SPEC by a hand other than @grok's, the
+ready: the checker run on the SPEC at the checker's commit by a hand other than @grok's, the
 output posted whole on `#forge` (Kama, Lume, `#forge` 2026-12-03,
 2026-12-04). Kama and Lume named `d5ad4a6`; this fold changes §0's
 `implements:` line, so the run is owed at the checker tip that carries
